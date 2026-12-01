@@ -2,25 +2,24 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { SCALES, CATEGORIES, ISSUES } from '@/lib/data';
-import { TopBar, IssueCard, fmt } from '@/components/ui/Shared';
+import { TopBar, BallotCard, Ballot, fmt } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
 import { HeroCanvas } from '@/components/ui/HeroCanvas';
 import gsap from 'gsap';
+import { createBrowserSupabaseClient } from '@/lib/supabaseAuth/browser';
 
 export default function FeedView() {
   const router = useRouter();
-  
-  // App state
-  const [scale, setScale] = useState('all');
-  const [cat, setCat] = useState('All');
-  const [query, setQuery] = useState('');
-  
 
-  // Intro Animation
+  const [ballots, setBallots] = useState<Ballot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [userVotes, setUserVotes] = useState<Record<string, { optionId: string; cohort: string }>>({});
+  const [query, setQuery] = useState('');
+  const [cat, setCat] = useState('All');
+
   useEffect(() => {
     const ctx = gsap.context(() => {
-      gsap.fromTo('.intro-elem > *', 
+      gsap.fromTo('.intro-elem > *',
         { y: 30, opacity: 0 },
         { y: 0, opacity: 1, duration: 1, stagger: 0.1, ease: 'power3.out', delay: 0.2 }
       );
@@ -29,7 +28,6 @@ export default function FeedView() {
   }, []);
 
   useEffect(() => {
-    // Set theme variables on mount
     const r = document.documentElement;
     r.setAttribute('data-palette', 'civic');
     r.setAttribute('data-density', 'comfortable');
@@ -37,97 +35,163 @@ export default function FeedView() {
     r.setAttribute('data-photos', 'on');
   }, []);
 
-  // Votes are cast on the issue page (Supabase-gated); the feed only links there.
-  const onVote = (id: string) => { router.push('/issue/' + id); };
+  async function loadBallots() {
+    try {
+      const res = await fetch('/api/ballot/list');
+      if (res.ok) {
+        const data = await res.json();
+        setBallots(data.ballots || []);
+      }
+    } catch (e) {
+      console.error('Failed to load ballots', e);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  const counts = useMemo(() => {
-    const byScale: Record<string, number> = { all: ISSUES.length };
-    SCALES.forEach(s => { 
-      if (s.key !== 'all') byScale[s.key] = ISSUES.filter(i => i.scale === s.key).length; 
+  async function loadUserVotes() {
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase?.auth) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+
+    const client = createBrowserSupabaseClient();
+    if (!client) return;
+    const { data: links } = await client
+      .from('vote_voter_links')
+      .select('ballot_id, current_option_id, current_cohort')
+      .eq('user_id', session.user.id);
+
+    if (links) {
+      const voteMap: Record<string, { optionId: string; cohort: string }> = {};
+      for (const link of links) {
+        voteMap[link.ballot_id] = { optionId: link.current_option_id, cohort: link.current_cohort };
+      }
+      setUserVotes(voteMap);
+    }
+  }
+
+  useEffect(() => {
+    loadBallots();
+    loadUserVotes();
+
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase?.auth) return;
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        loadUserVotes();
+      } else {
+        setUserVotes({});
+      }
     });
+
+    return () => {
+      listener?.subscription?.unsubscribe?.();
+    };
+  }, []);
+
+  const onVote = (ballotId: string, optionId: string, cohort: string) => {
+    setUserVotes((prev) => ({ ...prev, [ballotId]: { optionId, cohort } }));
+    fetch('/api/ballot/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ballotId, optionId, cohort }),
+    }).catch(console.error);
+  };
+
+  const onOpen = (ballotId: string) => {
+    router.push('/ballot/' + ballotId);
+  };
+
+  const categories = useMemo(() => {
+    const cats = new Set(ballots.map((b) => b.category));
+    return ['All', ...Array.from(cats).sort()];
+  }, [ballots]);
+
+  const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = ISSUES.filter(i =>
-      (scale === 'all' || i.scale === scale) &&
-      (cat === 'All' || i.category === cat) &&
-      (!q || (i.question + ' ' + i.region + ' ' + i.category).toLowerCase().includes(q))
+    return ballots.filter((b) =>
+      (cat === 'All' || b.category === cat) &&
+      (!q || (b.title + ' ' + b.category).toLowerCase().includes(q))
     );
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return { ...byScale, _filtered: filtered } as any;
-  }, [scale, cat, query]);
+  }, [ballots, cat, query]);
 
-  const totalVoices = useMemo(() => ISSUES.reduce((s, i) => s + i.voices, 0), []);
-
-  const goOpen = (id: string) => { 
-    router.push('/issue/' + id); 
-  };
-  
-  const goHome = () => { 
-    setScale('all'); 
-    setCat('All'); 
-    setQuery(''); 
+  const goHome = () => {
+    setQuery('');
+    setCat('All');
   };
 
-  const showHero = scale === 'all' && cat === 'All' && !query;
-  const activeScaleMeta = SCALES.find(s => s.key === scale) || { label: '' };
+  const totalVoices = useMemo(() => ballots.reduce((s, b) => s + b.options.reduce((sum, o) => sum + o.vote_count, 0), 0), [ballots]);
 
   return (
     <div className="app">
-      <TopBar 
-        query={query} 
-        onQuery={(v) => setQuery(v)} 
-        onHome={goHome} 
+      <TopBar
+        query={query}
+        onQuery={(v) => setQuery(v)}
+        onHome={goHome}
       />
-
-      <div className="scalebar">
-        <div className="scalebar-inner">
-          {SCALES.map(s => (
-            <button key={s.key} className={'scaletab' + (scale === s.key ? ' active' : '')} onClick={() => setScale(s.key)}>
-              <span className="ico"><Icon name={s.ico} size={17} stroke={1.9} /></span>{s.label}
-              <span className="cnt">{counts[s.key]}</span>
-            </button>
-          ))}
-        </div>
-      </div>
 
       <div className="catrow">
         <span className="catrow-lead"><Icon name="filter" size={14} stroke={1.9} /></span>
-        {CATEGORIES.map(c => (
+        {categories.map((c) => (
           <button key={c} className={'catchip' + (cat === c ? ' active' : '')} onClick={() => setCat(c)}>{c}</button>
         ))}
       </div>
 
       <div className="wrap">
-        {showHero && (
+        {ballots.length === 0 && !loading && (
           <div className="hero hero-container overflow-hidden">
             <div className="absolute inset-0 bg-gradient-to-br from-[#082A33] via-[#0A5466] to-[#0E7C96] z-0" />
             <HeroCanvas />
             <div className="hero-content relative z-10 intro-elem">
-              <span className="hero-eyebrow">{ISSUES.length} sample issues · illustrative figures</span>
-              <h1 className="intro-title">Vote on what shapes your world</h1>
-              <p className="intro-desc">From your city council to the United Nations, weigh in on the decisions that matter — every claim backed by neutral, citation-grounded evidence.</p>
-              <div className="hstats intro-stats">
-                <span className="hstat"><b>{fmt(totalVoices)}</b><span><Icon name="users" size={13} stroke={1.9} /> Sample voices</span></span>
-                <span className="hstat"><b>{ISSUES.length}</b><span><Icon name="layers" size={13} stroke={1.9} /> Sample issues</span></span>
-                <span className="hstat"><b>4</b><span><Icon name="global" size={13} stroke={1.9} /> Local → global</span></span>
-                <span className="hstat"><b className="accent-num">Sample</b><span><Icon name="shield" size={13} stroke={1.9} /> Illustrative data</span></span>
-              </div>
+              <h1 className="intro-title">No priority topics yet</h1>
+              <p className="intro-desc">Priority ballots will appear here once seeded.</p>
             </div>
           </div>
         )}
 
-        <div className="section-head">
-          <h2>{scale === 'all' ? 'Trending now' : activeScaleMeta.label + ' issues'}</h2>
-          <span className="sub">{counts[scale]} {counts[scale] === 1 ? 'issue' : 'issues'}{cat !== 'All' ? ' · ' + cat : ''}{query ? ' · “' + query + '”' : ''}</span>
-        </div>
+        {!loading && ballots.length > 0 && (
+          <>
+            <div className="hero hero-container overflow-hidden" style={{ marginBottom: '2rem' }}>
+              <div className="absolute inset-0 bg-gradient-to-br from-[#082A33] via-[#0A5466] to-[#0E7C96] z-0" />
+              <HeroCanvas />
+              <div className="hero-content relative z-10 intro-elem">
+                <span className="hero-eyebrow">{ballots.length} priority topics · live cohort tallies</span>
+                <h1 className="intro-title">Vote on what shapes your world</h1>
+                <p className="intro-desc">Each topic offers concrete solution paths. Select your perspective to see how different communities lean.</p>
+                <div className="hstats intro-stats">
+                  <span className="hstat"><b>{fmt(totalVoices)}</b><span><Icon name="users" size={13} stroke={1.9} /> Total voices</span></span>
+                  <span className="hstat"><b>{ballots.length}</b><span><Icon name="poll" size={13} stroke={1.9} /> Priority topics</span></span>
+                  <span className="hstat"><b>3</b><span><Icon name="users" size={13} stroke={1.9} /> Perspectives</span></span>
+                </div>
+              </div>
+            </div>
 
-        {counts._filtered.length === 0
-          ? <div className="empty"><Icon name="search" size={28} stroke={1.6} /><p>No issues match. Try a different scale or category.</p></div>
-          : <div className="feed-grid">
-              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-              {counts._filtered.map((issue: any) => (
-                <IssueCard key={issue.id} issue={issue} vote={null} onVote={onVote} onOpen={goOpen} />
+            <div className="section-head">
+              <h2>Priority Topics</h2>
+              <span className="sub">{filtered.length} {filtered.length === 1 ? 'topic' : 'topics'}{cat !== 'All' ? ' · ' + cat : ''}{query ? ' · "' + query + '"' : ''}</span>
+            </div>
+
+            <div className="feed-grid">
+              {filtered.map((ballot) => (
+                <BallotCard
+                  key={ballot.id}
+                  ballot={ballot}
+                  userVote={userVotes[ballot.id] || null}
+                  onVote={onVote}
+                  onOpen={onOpen}
+                />
               ))}
-            </div>}
+            </div>
+          </>
+        )}
+
+        {loading && (
+          <div className="section-head">
+            <h2>Loading priority topics…</h2>
+          </div>
+        )}
       </div>
     </div>
   );
