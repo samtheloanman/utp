@@ -1,13 +1,15 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
 
 /* ============================================================
    Uniting the People — Civic Polling · design system v2
    Modern grotesk type, glass-teal brand, photo media, line icons.
    ============================================================ */
-
-@import url('https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 /* ---- Palette: CIVIC glass-teal (default) ---- */
 :root,
@@ -33,15 +35,17 @@
 [data-display="grotesk"] { --display:'Schibsted Grotesk',system-ui,sans-serif; --dtrack:-.025em; --dcase:none; --dweight:800; }
 [data-display="bebas"] { --display:'Bebas Neue','Schibsted Grotesk',sans-serif; --dtrack:.02em; --dcase:uppercase; --dweight:400; }
 
-*{box-sizing:border-box;}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
-  font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
-.display,h1,h2,h3{font-family:var(--display);letter-spacing:var(--dtrack);text-transform:var(--dcase);font-weight:var(--dweight);}
+@layer base {
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+  .display,h1,h2,h3{font-family:var(--display);letter-spacing:var(--dtrack);text-transform:var(--dcase);font-weight:var(--dweight);}
+  a{color:inherit;text-decoration:none;}
+  button{font-family:inherit;cursor:pointer;}
+}
 .mono{font-family:'JetBrains Mono',monospace;font-feature-settings:"tnum";}
 ::-webkit-scrollbar{width:9px;height:9px;}
 ::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:999px;}
-a{color:inherit;text-decoration:none;}
-button{font-family:inherit;cursor:pointer;}
 .live-dot{width:7px;height:7px;border-radius:50%;background:var(--against);display:inline-block;box-shadow:0 0 0 0 var(--against);animation:pulse 1.8s infinite;}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--against) 50%,transparent);}70%{box-shadow:0 0 0 6px transparent;}100%{box-shadow:0 0 0 0 transparent;}}
 
