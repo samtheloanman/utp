@@ -1,13 +1,19 @@
 # Uniting The People DAO: testnet relaunch spec
 
-Date: 2026-12-06. Status: DRAFT for owner review. No code changes yet.
+Date: 2026-12-06. Status: owner decisions locked 2026-12-06. No code changes yet.
 
-## 1. Decisions already made (owner, 2026-11-30)
+## 1. Locked decisions (owner, 2026-11-30 and 2026-12-06)
 
-- Voting: one verified human, one vote. Token balance adds no voting power.
-- UTP role: reputation and rewards.
-- Distribution: earned through civic participation, capped per person. No sale.
-- Supply: 1,000,000,000 UTP: 60% community rewards over about 10 years, 25% DAO treasury, 10% contributors (4-year vest, 1-year cliff), 5% liquidity and partners.
+- Voting: the HumanPass is one person, one vote. UTP balance adds no voting power.
+- UTP (1,000,000,000): reputation and rewards. A separate utility token may come later and is out of scope.
+- Supply: no `mint()` function. The constructor mints 1B into four buckets: 60% community rewards (60M per year release cap), 25% treasury, 10% contributors (4-year vest, 1-year cliff), 5% liquidity and partners. No sale.
+- Transfers: off at launch, except reward claims, vesting and treasury grants. A DAO vote may unlock them after legal review.
+- Alpha binding votes: testers approved by hand, each with a wallet. No identity-provider gate yet.
+- Opinion ballots: any signed-in user. Anonymous visitors may also vote on opinions, counted separately.
+- Proposals: any signed-in user off-chain (`/propose`). Binding on-chain proposals need reputation or a named steward role.
+- Contributors: alpha reputation, plus vested grants from the 10% contributor share.
+- Keys: fleet-held accounts on testnet only. Before mainnet or real funds, a 3-of-5 Safe (hardware wallets) is the guardian (veto only). The timelock stays self-administered.
+- Passport and World verification: deferred to Phase 3 (mainnet readiness). Passport NFC with zero-knowledge proof first, Orb optional; Self and World Passport are compared then. The owner creates any organization account.
 - Chain: relaunch on Rootstock testnet (chain 31) as "Uniting The People" / `UTP`, closed alpha, external audit, then mainnet.
 
 ## 2. Current state
@@ -28,38 +34,36 @@ Non-transferable ERC-721 with OpenZeppelin `ERC721Votes`.
 - `revoke(tokenId)` and attestor rotation are timelock-only. The guardian can pause minting but cannot mint or revoke.
 - Wallet recovery: revoke, then re-attest to a new wallet.
 
-### 3.2 Personhood verification
+### 3.2 Who gets a pass
 
-World's documentation lists no World ID verifier on Rootstock (checked 2026-12-06). So proofs are verified off-chain:
+Alpha: the owner approves each tester by hand. The server signs the HumanPass attestation for the approved wallet, with `nullifierHash` derived from the tester's account id, so one account gets one pass. This is a human check, not proof of personhood, and the UI says so.
 
-1. The app collects an IDKit proof.
-2. The server posts it to `POST https://developer.world.org/api/v4/verify/{rp_id}` and requires `success` and the expected `environment`.
-3. The server stores the nullifier with `UNIQUE (nullifier, action)` and signs the HumanPass attestation.
+Phase 3: replace hand approval with a passport proof (Self or World Passport, to be evaluated; World's documentation lists no verifier on Rootstock, checked 2026-12-06, so verification may be off-chain). Accept one provider and one credential type, so one person cannot enrol twice. Alpha passes are not carried to mainnet.
 
-v1 accepts one credential type only (`proofOfHuman`). Accepting several risks one person enrolling once per type; whether nullifiers match across types is unverified. Verification pricing is also unverified.
-
-Trust assumption: whoever holds the attestor key can create voters. Controls: key held outside the app repository, a mint rate limit on-chain (per day), public mint events, timelock rotation, guardian pause.
+Trust assumption: whoever holds the attestor key can create voters. Controls: key held outside the app repository, a per-day mint limit on-chain, public mint events, timelock rotation, guardian pause.
 
 ### 3.3 Governance changes
 
 - Vote source: `HumanPass`.
 - Quorum: the greater of 10% of passes at the snapshot and an absolute floor (3 for alpha), so a very small electorate cannot pass proposals alone.
-- Proposing requires a HumanPass and a minimum earned reputation (3.5). Genesis proposers are named at deploy, otherwise nobody can propose before rewards start.
+- Proposing requires a HumanPass and either a minimum earned reputation (3.5) or a steward role. Initial stewards are named at deploy with an expiry, otherwise nobody can propose before rewards start.
 - Testnet parameters: delay 1 block, period 2880 blocks (about 21 hours), timelock 1 hour. Mainnet: timelock at least 48 hours.
 - Post-quantum hybrid mode stays off.
 
 ### 3.4 UTP token and genesis
 
-`ERC20("Uniting The People", "UTP")`. The full 1B is minted once in the constructor to the four holders below. There is no mint function (proposed; see open question 5).
+`ERC20("Uniting The People", "UTP")`. No `mint()` function exists. The constructor mints the full 1B into four separate contracts, so the split is enforced on-chain:
 
-Deploy order: the token mints to `RewardsDistributor`, which needs the token address, so the distributor is deployed first and takes the token through a one-time `setToken`.
+| Bucket | UTP | Holder | Release |
+|---|---|---|---|
+| Community rewards | 600M | `RewardsDistributor` | Merkle claims, at most 60M per year |
+| Treasury | 250M | `Treasury` | Timelock proposals |
+| Contributors | 100M | `ContributorVault` | Timelock creates vesting wallets with a 1-year cliff, 4-year vest |
+| Liquidity and partners | 50M | `LiquidityVault` | Locked until legal review and a timelock proposal |
 
-| Bucket | UTP | Holder |
-|---|---|---|
-| Community rewards | 600M | `RewardsDistributor` |
-| Treasury | 250M | timelock |
-| Contributors | 100M | OpenZeppelin vesting wallets with cliff; unassigned amounts stay with the timelock |
-| Liquidity and partners | 50M | timelock, unused until legal review |
+Transfer restriction: while transfers are off, `_update` allows only senders on an allow-list: `RewardsDistributor`, `Treasury`, `ContributorVault`, and vesting wallets the vault creates. The timelock can unlock transfers once; it cannot re-lock them.
+
+Deploy order: the bucket contracts need the token address and the token needs theirs. Deploy the buckets first, then the token, then call each bucket's one-time `setToken`.
 
 ### 3.5 Rewards and reputation
 
@@ -70,31 +74,37 @@ Deploy order: the token mints to `RewardsDistributor`, which needs the token add
 
 ### 3.6 Off-chain ballots
 
-The Supabase vote ledger stays as the non-binding sentiment layer. UI labels each surface "opinion" or "binding".
+The Supabase vote ledger stays as the non-binding opinion layer for signed-in users. UI labels each surface "opinion" or "binding".
+
+Anonymous opinion votes are new work, since `cast_vote` requires a session:
+
+- Stored and counted apart from signed-in votes, never binding, never rewarded.
+- The server stores only a keyed hash of the IP address. The salt is per ballot and destroyed when the ballot closes. A time-based rotation would let one address vote again after each rotation.
+- Rate limit and bot check before the write.
+- Known limits: shared networks block real people; VPNs get around the limit.
 
 ## 4. Known limits
 
 - On-chain votes are public and tied to a wallet. This is not secret ballot; private voting stays on the research track and must be disclosed in the UI.
-- The attestor is a central point of trust until a verifier exists on the chain used.
-- Requiring Orb verification limits who can join the alpha.
+- The attestor is a central point of trust, and in the alpha so is the owner's approval list.
+- A passport requirement in Phase 3 excludes people without one; revisit before public launch.
+- No custom post-quantum cryptography. Multisig keys, withdrawal limits and an audited emergency design come before mainnet.
 - Securities and privacy review by counsel is needed before mainnet.
 
 ## 5. Build order and acceptance
 
-| Phase | Work | Accepted when |
+| Step | Work | Accepted when |
 |---|---|---|
-| A | `HumanPass`, token, governance changes, deploy script | Contract tests: transfer and delegate revert, duplicate nullifier reverts, bad or expired signature reverts, quorum floor, one vote per pass |
-| B | `RewardsDistributor`, vesting | Tests: yearly cap, per-claim cap, double claim, cancelled root |
-| C | Verification API, nullifier table, enroll UI, `/token` page | Staging World ID enrolls once; a second attempt is refused |
-| D | Testnet relaunch, explorer verification, runbook, retire old addresses | One proposal goes propose, vote, queue, execute |
-| E | Closed alpha | At least 10 verified humans and one reward epoch claimed |
-| F | External audit, legal review | Findings resolved or accepted; only then mainnet |
+| A | `HumanPass`, token, governance changes, deploy script | Contract tests: transfer and delegation of a pass revert (including `delegateBySig`), duplicate nullifier reverts, bad or expired signature reverts, quorum floor, one vote per pass, no mint path |
+| B | `RewardsDistributor`, vaults, vesting, transfer restriction | Tests: yearly cap, per-claim cap, double claim, cancelled root, blocked transfer, each allowed sender, unlock is one-way |
+| C | Tester approval, attestation API, enrol UI, `/token` page | An approved tester gets one pass; an unapproved or repeat request is refused |
+| D | Anonymous opinion votes | Separate counts; a repeat from one address is refused; no raw IP stored |
+| E | Testnet relaunch, explorer verification, runbook, retire old addresses | One proposal goes propose, vote, queue, execute |
+| F | Closed alpha | At least 10 approved testers and one reward epoch claimed |
+| G | Phase 3: passport provider, 3-of-5 Safe guardian, withdrawal limits, external audit, legal review | Findings resolved or accepted; only then mainnet |
 
-## 6. Open questions for the owner
+## 6. Still open
 
-1. Alpha credential: Orb only (`proofOfHuman`, strongest) or NFC passport (`passport`)? Recommended: Orb if testers can reach one, else passport. Pick one.
-2. Should UTP be transferable at launch? Recommended: yes, since reputation is separate; counsel to confirm.
-3. Who holds the attestor and guardian keys?
-4. Genesis proposers and contributor allocations.
-5. Minting: section 3.4 proposes minting all 1B once with no mint function, which fixes the supply. When choosing the split, the owner did not pick the "fixed supply, no future mint" option, so this needs an explicit yes. Alternative: a timelock-only mint capped at 60M per year, never above 1B.
-6. Who creates the World Developer Portal app and `rp_id`? Creating the account needs owner approval, and phase C cannot start without it.
+1. Names of the alpha testers and initial stewards.
+2. The five Safe signers (needed before mainnet).
+3. Reward weights, the per-person cap and the reputation threshold for proposing.
