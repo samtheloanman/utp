@@ -1,5 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -66,5 +66,55 @@ describe('home feed with priority ballots', () => {
     render(<FeedView />);
     const t = document.body.textContent || '';
     expect(t).not.toMatch(/verified|Live|live issues|Updated continuously/);
+  });
+});
+describe('voting on a priority ballot', () => {
+  afterEach(cleanup);
+
+  function mockApi(voteStatus: number, ballots = mockBallots) {
+    const fetchMock = vi.fn(async (url: string) =>
+      url === '/api/ballot/vote'
+        ? { ok: voteStatus === 200, status: voteStatus, json: async () => ({}) }
+        : { ok: true, status: 200, json: async () => ({ ballots }) },
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  }
+
+  const firstOption = async () =>
+    (await screen.findAllByRole('button', { name: /Option A/ }))[0];
+
+  it('shows the share of the option that is actually leading', async () => {
+    const options = [
+      { ...mockBallots[0].options[0], vote_count: 1 },
+      { ...mockBallots[0].options[1], vote_count: 3 },
+    ];
+    mockApi(200, [{ ...mockBallots[0], options }]);
+    render(<FeedView />);
+    await firstOption();
+    expect(document.querySelector('.icard-pct .big')?.textContent).toBe('75%');
+  });
+
+  it('reloads tallies and marks the choice after a recorded vote', async () => {
+    const fetchMock = mockApi(200);
+    render(<FeedView />);
+    const button = await firstOption();
+    fireEvent.click(button);
+    await waitFor(() => expect(button.className).toContain('selected'));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.filter(([u]) => u === '/api/ballot/list')).toHaveLength(2),
+    );
+  });
+
+  it.each([
+    [401, 'Sign in to vote.'],
+    [500, 'Your vote was not recorded. Try again.'],
+  ])('does not mark the choice when the vote returns %i', async (status, message) => {
+    mockApi(status);
+    render(<FeedView />);
+    const button = await firstOption();
+    fireEvent.click(button);
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+    expect(button.className).not.toContain('selected');
   });
 });

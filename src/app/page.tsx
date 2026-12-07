@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { TopBar, BallotCard, Ballot, fmt } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
 import { HeroCanvas } from '@/components/ui/HeroCanvas';
@@ -9,10 +8,9 @@ import gsap from 'gsap';
 import { createBrowserSupabaseClient } from '@/lib/supabaseAuth/browser';
 
 export default function FeedView() {
-  const router = useRouter();
-
   const [ballots, setBallots] = useState<Ballot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [voteError, setVoteError] = useState('');
   const [userVotes, setUserVotes] = useState<Record<string, { optionId: string; cohort: string }>>({});
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
@@ -91,17 +89,24 @@ export default function FeedView() {
     };
   }, []);
 
-  const onVote = (ballotId: string, optionId: string, cohort: string) => {
-    setUserVotes((prev) => ({ ...prev, [ballotId]: { optionId, cohort } }));
-    fetch('/api/ballot/vote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ballotId, optionId, cohort }),
-    }).catch(console.error);
-  };
-
-  const onOpen = (ballotId: string) => {
-    router.push('/ballot/' + ballotId);
+  const onVote = async (ballotId: string, optionId: string, cohort: string) => {
+    setVoteError('');
+    try {
+      const res = await fetch('/api/ballot/vote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ballotId, optionId, cohort }),
+      });
+      if (!res.ok) {
+        setVoteError(res.status === 401 ? 'Sign in to vote.' : 'Your vote was not recorded. Try again.');
+        return;
+      }
+      setUserVotes((prev) => ({ ...prev, [ballotId]: { optionId, cohort } }));
+      await loadBallots();
+    } catch (e) {
+      console.error('Vote request failed', e);
+      setVoteError('Your vote was not recorded. Try again.');
+    }
   };
 
   const categories = useMemo(() => {
@@ -173,6 +178,12 @@ export default function FeedView() {
               <span className="sub">{filtered.length} {filtered.length === 1 ? 'topic' : 'topics'}{cat !== 'All' ? ' · ' + cat : ''}{query ? ' · "' + query + '"' : ''}</span>
             </div>
 
+            {voteError && (
+              <p role="alert" className="vote-error">
+                {voteError}{voteError === 'Sign in to vote.' && <> <a href="/login">Sign in</a></>}
+              </p>
+            )}
+
             <div className="feed-grid">
               {filtered.map((ballot) => (
                 <BallotCard
@@ -180,7 +191,6 @@ export default function FeedView() {
                   ballot={ballot}
                   userVote={userVotes[ballot.id] || null}
                   onVote={onVote}
-                  onOpen={onOpen}
                 />
               ))}
             </div>

@@ -59,23 +59,12 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const { data: totals, error: totalsError } = await supabase
-      .from('civic_proposals')
-      .select('id, civic_proposal_option_cohorts (cohort, vote_count)')
-      .in('id', proposalIds);
-
     const totalsMap = new Map<string, Record<string, number>>();
-      if (!totalsError && totals) {
-        for (const row of totals as Array<{ id: string; civic_proposal_option_cohorts: Array<{ cohort: string; vote_count: number }> }>) {
-          const totalsByCohort: Record<string, number> = { global: 0, in_country: 0, displaced_diaspora: 0 };
-          if (row.civic_proposal_option_cohorts) {
-            for (const c of row.civic_proposal_option_cohorts) {
-              totalsByCohort[c.cohort] = (totalsByCohort[c.cohort] || 0) + c.vote_count;
-            }
-          }
-          totalsMap.set(row.id, totalsByCohort);
-        }
-      }
+    for (const row of cohortCounts ?? []) {
+      const byCohort = totalsMap.get(row.proposal_id) ?? { global: 0, in_country: 0, displaced_diaspora: 0 };
+      byCohort[row.cohort] = (byCohort[row.cohort] || 0) + row.vote_count;
+      totalsMap.set(row.proposal_id, byCohort);
+    }
 
     const ballots = proposals.map((p: { id: string; title: string; description: string | null; category: string; civic_proposal_options: Array<{ id: string; option_key: string; option_text: string; vote_count: number }>; created_at: string; closes_at: string | null }) => {
       const options = (p.civic_proposal_options || []).map((o) => ({

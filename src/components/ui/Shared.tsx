@@ -190,12 +190,10 @@ export function BallotCard({
   ballot,
   userVote,
   onVote,
-  onOpen,
 }: {
   ballot: Ballot;
   userVote: { optionId: string; cohort: string } | null;
   onVote: (ballotId: string, optionId: string, cohort: string) => void;
-  onOpen: (ballotId: string) => void;
 }) {
   const totalVotes = ballot.options.reduce((sum, o) => sum + o.vote_count, 0);
   const [selectedCohort, setSelectedCohort] = React.useState<'global' | 'in_country' | 'displaced_diaspora'>('global');
@@ -203,7 +201,7 @@ export function BallotCard({
   const cohortTotal = ballot.cohort_totals[selectedCohort] || 0;
 
   return (
-    <article className="icard" onClick={() => onOpen(ballot.id)}>
+    <article className="icard" style={{ cursor: 'default' }}>
       <Media id={`ballot-${ballot.category.toLowerCase()}`} cat={ballot.category}>
         <div className="media-chips">
           <span className="mchip"><Icon name="poll" size={13} stroke={2} />Priority Topic</span>
@@ -219,7 +217,7 @@ export function BallotCard({
         {ballot.description && <p className="icard-desc">{ballot.description}</p>}
 
         <div className="icard-pct">
-          <span className="big">{totalVotes > 0 ? Math.round((ballot.options[0]?.vote_count || 0) / totalVotes * 100) : 0}<span className="pct-sym">%</span></span>
+          <span className="big">{totalVotes > 0 ? Math.round(Math.max(...ballot.options.map((o) => o.vote_count)) / totalVotes * 100) : 0}<span className="pct-sym">%</span></span>
           <span className="lbl">leading option</span>
         </div>
 
@@ -228,10 +226,7 @@ export function BallotCard({
             <button
               key={option.id}
               className={`ballot-opt ${userVote?.optionId === option.id ? 'selected' : ''}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onVote(ballot.id, option.id, selectedCohort);
-              }}
+              onClick={() => onVote(ballot.id, option.id, selectedCohort)}
             >
               <span className="opt-text">{option.option_text}</span>
               <span className="opt-count">
