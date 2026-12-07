@@ -24,7 +24,7 @@ Date: 2026-12-06. Status: DRAFT for owner review. No code changes yet.
 Non-transferable ERC-721 with OpenZeppelin `ERC721Votes`.
 
 - One per verified human. `mint(to, nullifierHash, deadline, attestorSig)` checks an EIP-712 attestation bound to chain, contract and recipient. A used `nullifierHash` reverts.
-- Transfers and approvals revert. Mint self-delegates; `delegate` reverts in v1 (no proxy voting).
+- Transfers and approvals revert. Mint self-delegates; `delegate` and `delegateBySig` both revert in v1 (no proxy voting).
 - `revoke(tokenId)` and attestor rotation are timelock-only. The guardian can pause minting but cannot mint or revoke.
 - Wallet recovery: revoke, then re-attest to a new wallet.
 
@@ -50,7 +50,9 @@ Trust assumption: whoever holds the attestor key can create voters. Controls: ke
 
 ### 3.4 UTP token and genesis
 
-`ERC20("Uniting The People", "UTP")`. The full 1B is minted once in the constructor to the four holders below. There is no mint function.
+`ERC20("Uniting The People", "UTP")`. The full 1B is minted once in the constructor to the four holders below. There is no mint function (proposed; see open question 5).
+
+Deploy order: the token mints to `RewardsDistributor`, which needs the token address, so the distributor is deployed first and takes the token through a one-time `setToken`.
 
 | Bucket | UTP | Holder |
 |---|---|---|
@@ -94,3 +96,5 @@ The Supabase vote ledger stays as the non-binding sentiment layer. UI labels eac
 2. Should UTP be transferable at launch? Recommended: yes, since reputation is separate; counsel to confirm.
 3. Who holds the attestor and guardian keys?
 4. Genesis proposers and contributor allocations.
+5. Minting: section 3.4 proposes minting all 1B once with no mint function, which fixes the supply. When choosing the split, the owner did not pick the "fixed supply, no future mint" option, so this needs an explicit yes. Alternative: a timelock-only mint capped at 60M per year, never above 1B.
+6. Who creates the World Developer Portal app and `rp_id`? Creating the account needs owner approval, and phase C cannot start without it.
