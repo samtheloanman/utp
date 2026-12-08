@@ -167,6 +167,97 @@ export function IssueCard({ issue, vote, onVote, onOpen }: { issue: Issue, vote:
   );
 }
 
+export interface BallotOption {
+  id: string;
+  option_key: string;
+  option_text: string;
+  vote_count: number;
+  cohort_counts?: Record<string, number>;
+}
+
+export interface Ballot {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string;
+  options: BallotOption[];
+  cohort_totals: Record<string, number>;
+  created_at: string;
+  closes_at: string | null;
+}
+
+export function BallotCard({
+  ballot,
+  userVote,
+  onVote,
+}: {
+  ballot: Ballot;
+  userVote: { optionId: string; cohort: string } | null;
+  onVote: (ballotId: string, optionId: string, cohort: string) => void;
+}) {
+  const totalVotes = ballot.options.reduce((sum, o) => sum + o.vote_count, 0);
+  const [selectedCohort, setSelectedCohort] = React.useState<'global' | 'in_country' | 'displaced_diaspora'>('global');
+
+  const cohortTotal = ballot.cohort_totals[selectedCohort] || 0;
+
+  return (
+    <article className="icard" style={{ cursor: 'default' }}>
+      <Media id={`ballot-${ballot.category.toLowerCase()}`} cat={ballot.category}>
+        <div className="media-chips">
+          <span className="mchip"><Icon name="poll" size={13} stroke={2} />Priority Topic</span>
+          <span className="mchip"><Icon name={ballot.category} size={13} stroke={2} />{ballot.category}</span>
+        </div>
+        <div className="media-region">
+          <Icon name="global" size={18} stroke={1.9} />Global
+        </div>
+      </Media>
+
+      <div className="icard-body">
+        <h3 className="icard-q">{ballot.title}</h3>
+        {ballot.description && <p className="icard-desc">{ballot.description}</p>}
+
+        <div className="icard-pct">
+          <span className="big">{totalVotes > 0 ? Math.round(Math.max(...ballot.options.map((o) => o.vote_count)) / totalVotes * 100) : 0}<span className="pct-sym">%</span></span>
+          <span className="lbl">leading option</span>
+        </div>
+
+        <div className="ballot-options">
+          {ballot.options.map((option) => (
+            <button
+              key={option.id}
+              className={`ballot-opt ${userVote?.optionId === option.id ? 'selected' : ''}`}
+              onClick={() => onVote(ballot.id, option.id, selectedCohort)}
+            >
+              <span className="opt-text">{option.option_text}</span>
+              <span className="opt-count">
+                {option.vote_count} votes
+                {option.cohort_counts?.[selectedCohort] !== undefined && <span className="cohort-badge"> · {option.cohort_counts[selectedCohort]} {selectedCohort}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="cohort-selector">
+          <label>
+            <Icon name="users" size={13} stroke={1.9} /> Perspective:
+            <select value={selectedCohort} onChange={(e) => setSelectedCohort(e.target.value as 'global' | 'in_country' | 'displaced_diaspora')}>
+              <option value="global">Global</option>
+              <option value="in_country">In-Country</option>
+              <option value="displaced_diaspora">Displaced / Diaspora</option>
+            </select>
+          </label>
+          <span className="cohort-total">{cohortTotal} votes in this perspective</span>
+        </div>
+
+        <div className="icard-foot">
+          <span className="icard-voices"><Icon name="users" size={14} stroke={1.9} /><b>{fmt(totalVotes)}</b> total voices</span>
+          {ballot.closes_at && <span className="deadline"><Icon name="clock" size={13} stroke={1.9} />Closes {new Date(ballot.closes_at).toLocaleDateString()}</span>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (q: string) => void, onHome?: () => void }) {
   const router = useRouter();
   const [authenticated, setAuthenticated] = useState(false);
