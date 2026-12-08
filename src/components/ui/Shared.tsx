@@ -213,7 +213,7 @@ export function BallotCard({
       </Media>
 
       <div className="icard-body">
-        <h3 className="icard-q">{ballot.title}</h3>
+        <h3 className="icard-q"><Link href={`/issue/${ballot.id}`} className="icard-link">{ballot.title}</Link></h3>
         {ballot.description && <p className="icard-desc">{ballot.description}</p>}
 
         <div className="icard-pct">
@@ -222,19 +222,24 @@ export function BallotCard({
         </div>
 
         <div className="ballot-options">
-          {ballot.options.map((option) => (
-            <button
-              key={option.id}
-              className={`ballot-opt ${userVote?.optionId === option.id ? 'selected' : ''}`}
-              onClick={() => onVote(ballot.id, option.id, selectedCohort)}
-            >
-              <span className="opt-text">{option.option_text}</span>
-              <span className="opt-count">
-                {option.vote_count} votes
-                {option.cohort_counts?.[selectedCohort] !== undefined && <span className="cohort-badge"> · {option.cohort_counts[selectedCohort]} {selectedCohort}</span>}
-              </span>
-            </button>
-          ))}
+          {ballot.options.map((option) => {
+            const count = option.cohort_counts?.[selectedCohort] ?? 0;
+            const share = cohortTotal > 0 ? Math.round((count / cohortTotal) * 100) : 0;
+            const selected = userVote?.optionId === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={selected}
+                className={`ballot-opt ${selected ? 'selected' : ''}`}
+                onClick={() => onVote(ballot.id, option.id, selectedCohort)}
+              >
+                <span className="opt-fill" style={{ width: share + '%' }} aria-hidden="true" />
+                <span className="opt-text">{option.option_text}</span>
+                <span className="opt-count">{share}% · {fmt(count)}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="cohort-selector">
@@ -324,6 +329,7 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
             <Icon name="shield" size={15} stroke={1.9} />How it works
           </Link>
           <Link href="/bills" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Bills</Link>
+          <Link href="/news" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>News</Link>
           <Link href="/propose" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Propose</Link>
           <Link href="/governance" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Governance</Link>
           {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}

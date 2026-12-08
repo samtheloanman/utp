@@ -7,6 +7,9 @@ import { scaleMeta, Media, SentimentBar, TrendChart, TopBar, fmt } from '@/compo
 import { Icon, Flag } from '@/components/ui/icons';
 import { VotePanel } from '@/components/issue/VotePanel';
 import { DataStatusBadge } from '@/components/ui/DataStatusBadge';
+import { BallotDetail } from '@/components/issue/BallotDetail';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function AiDebate({ issue }: { issue: Issue }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -167,7 +170,14 @@ function ActivityWidget({ issue }: { issue: Issue }) {
   );
 }
 
-export default function DetailView() {
+export default function IssuePage() {
+  const params = useParams();
+  const id = params?.id as string;
+  // Live ballots have UUID ids; the older sample issues use short slugs.
+  return UUID_RE.test(id ?? '') ? <BallotDetail id={id} /> : <DetailView />;
+}
+
+function DetailView() {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;

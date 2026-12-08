@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('@/components/ui/HeroCanvas', () => ({ HeroCanvas: () => null }));
+vi.mock('@/lib/supabaseAuth/client', () => ({ createClient: () => ({ auth: { signInWithOAuth: vi.fn() } }) }));
 vi.mock('gsap', () => ({ default: { context: () => ({ revert: () => {} }), fromTo: vi.fn(), from: vi.fn(), to: vi.fn() } }));
 vi.mock('@/lib/supabaseAuth/browser', () => ({
   createBrowserSupabaseClient: () => ({
@@ -106,15 +107,25 @@ describe('voting on a priority ballot', () => {
     );
   });
 
-  it.each([
-    [401, 'Sign in to vote.'],
-    [500, 'Your vote was not recorded. Try again.'],
-  ])('does not mark the choice when the vote returns %i', async (status, message) => {
-    mockApi(status);
+  it('asks a signed-out voter to sign in and keeps the choice for after', async () => {
+    window.sessionStorage.clear();
+    mockApi(401);
     render(<FeedView />);
     const button = await firstOption();
     fireEvent.click(button);
-    expect((await screen.findByRole('alert')).textContent).toContain(message);
+    expect((await screen.findByRole('dialog')).textContent).toContain('Sign in to cast your vote');
+    expect(button.className).not.toContain('selected');
+    expect(JSON.parse(window.sessionStorage.getItem('utp:pendingVote') || '{}')).toMatchObject({
+      ballotId: 'ballot-1', optionId: 'opt-1', cohort: 'global',
+    });
+  });
+
+  it('does not mark the choice when the vote fails', async () => {
+    mockApi(500);
+    render(<FeedView />);
+    const button = await firstOption();
+    fireEvent.click(button);
+    expect((await screen.findByRole('alert')).textContent).toContain('Your vote was not recorded. Try again.');
     expect(button.className).not.toContain('selected');
   });
 });
