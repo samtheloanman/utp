@@ -5,6 +5,8 @@ import path from 'path';
 export default defineConfig({
   plugins: [react()],
   test: {
+    // The single self-hosted runner slows down when CI runs overlap; the 5s default flakes.
+    testTimeout: 20000,
     environment: 'jsdom',
     globals: true,
     // Frontend tests only; contract tests in test/ run under Hardhat/Mocha
