@@ -31,8 +31,8 @@ Non-transferable ERC-721 with OpenZeppelin `ERC721Votes`.
 
 - One per verified human. `mint(to, nullifierHash, deadline, attestorSig)` checks an EIP-712 attestation bound to chain, contract and recipient. A used `nullifierHash` reverts.
 - Transfers and approvals revert. Mint self-delegates; `delegate` and `delegateBySig` both revert in v1 (no proxy voting).
-- `revoke(tokenId)` and attestor rotation are timelock-only. The guardian can pause minting but cannot mint or revoke.
-- Wallet recovery: revoke, then re-attest to a new wallet.
+- `revoke(tokenId)` and attestor rotation are timelock-only. `revoke` burns the pass and frees its `nullifierHash`, so the same person can be attested again. The guardian can pause minting but cannot mint or revoke.
+- Wallet recovery: revoke, then re-attest the same `nullifierHash` to a new wallet. The nullifier is free only after the old pass is burned, so one person never holds two passes.
 
 ### 3.2 Who gets a pass
 
@@ -95,7 +95,7 @@ Anonymous opinion votes are new work, since `cast_vote` requires a session:
 
 | Step | Work | Accepted when |
 |---|---|---|
-| A | `HumanPass`, token, governance changes, deploy script | Contract tests: transfer and delegation of a pass revert (including `delegateBySig`), duplicate nullifier reverts, bad or expired signature reverts, quorum floor, one vote per pass, no mint path |
+| A | `HumanPass`, token, governance changes, deploy script | Contract tests: transfer and delegation of a pass revert (including `delegateBySig`), duplicate nullifier reverts, revoke frees the nullifier for one re-mint, bad or expired signature reverts, quorum floor, one vote per pass, no mint path |
 | B | `RewardsDistributor`, vaults, vesting, transfer restriction | Tests: yearly cap, per-claim cap, double claim, cancelled root, blocked transfer, each allowed sender, unlock is one-way |
 | C | Tester approval, attestation API, enrol UI, `/token` page | An approved tester gets one pass; an unapproved or repeat request is refused |
 | D | Anonymous opinion votes | Separate counts; a repeat from one address is refused; no raw IP stored |

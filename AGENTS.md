@@ -3,100 +3,26 @@ ijfw_version: 1.3.2
 ijfw_schema: 1
 type: software
 primary_type: software
-secondary_types:
-  - content
-confidence: 0.898
-detected_at: 2026-08-10T07:48:43.176Z
+secondary_types: []
+confidence: 0.94
+detected_at: 2026-12-08T02:46:58.130Z
 signals:
+  - kind: agents_md_frontmatter
+    weight: 0.9
+    value: software
   - kind: manifest
     weight: 0.9
-    manifests: [package.json, package.json, package.json, package.json, package.json, package.json]
+    manifests: [package.json, package.json]
   - kind: file_extension_ratio
     weight: 0.7
     domain: software
-    ratio: 0.858
-    count: 760
+    ratio: 0.794
+    count: 201
   - kind: file_extension_ratio
     weight: 0.7
     domain: business
-    ratio: 0.132
-    count: 117
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: post-templates.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: post-templates.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo_checker.py
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo_checker.py
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-audit-reference.md
-  - kind: filename_pattern
-    weight: 0.4
-    domain: content
-    name: brand_voice_analyzer.py
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo_optimizer.py
-  - kind: filename_pattern
-    weight: 0.4
-    domain: content
-    name: brand_voice_analysis_example.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo_optimization_example.md
-  - kind: filename_pattern
-    weight: 0.4
-    domain: content
-    name: brand-voice.local.md.example
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-audit.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-specialist.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-optimizer-agent.ts
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo_checker.py
-  - kind: filename_pattern
-    weight: 0.4
-    domain: content
-    name: brand-voice.local.md.example
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-audit.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-vs-aeo-skills.html
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-specialist.md
-  - kind: filename_pattern
-    weight: 0.2
-    domain: content
-    name: seo-optimizer-agent.ts
+    ratio: 0.186
+    count: 47
   - kind: filename_pattern
     weight: 0.2
     domain: content
