@@ -5,13 +5,12 @@ import { TopBar, BallotCard, Ballot, fmt } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
 import { HeroCanvas } from '@/components/ui/HeroCanvas';
 import gsap from 'gsap';
-import { createBrowserSupabaseClient } from '@/lib/supabaseAuth/browser';
+import { useBallotVoting } from '@/lib/useBallotVoting';
+import { SignInModal } from '@/components/auth/SignInModal';
 
 export default function FeedView() {
   const [ballots, setBallots] = useState<Ballot[]>([]);
   const [loading, setLoading] = useState(true);
-  const [voteError, setVoteError] = useState('');
-  const [userVotes, setUserVotes] = useState<Record<string, { optionId: string; cohort: string }>>({});
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
 
@@ -47,67 +46,11 @@ export default function FeedView() {
     }
   }
 
-  async function loadUserVotes() {
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase?.auth) return;
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-
-    const client = createBrowserSupabaseClient();
-    if (!client) return;
-    const { data: links } = await client
-      .from('vote_voter_links')
-      .select('ballot_id, current_option_id, current_cohort')
-      .eq('user_id', session.user.id);
-
-    if (links) {
-      const voteMap: Record<string, { optionId: string; cohort: string }> = {};
-      for (const link of links) {
-        voteMap[link.ballot_id] = { optionId: link.current_option_id, cohort: link.current_cohort };
-      }
-      setUserVotes(voteMap);
-    }
-  }
+  const { userVotes, voteError, vote: onVote, signInOpen, closeSignIn } = useBallotVoting(loadBallots);
 
   useEffect(() => {
     loadBallots();
-    loadUserVotes();
-
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase?.auth) return;
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
-        loadUserVotes();
-      } else {
-        setUserVotes({});
-      }
-    });
-
-    return () => {
-      listener?.subscription?.unsubscribe?.();
-    };
   }, []);
-
-  const onVote = async (ballotId: string, optionId: string, cohort: string) => {
-    setVoteError('');
-    try {
-      const res = await fetch('/api/ballot/vote', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ballotId, optionId, cohort }),
-      });
-      if (!res.ok) {
-        setVoteError(res.status === 401 ? 'Sign in to vote.' : 'Your vote was not recorded. Try again.');
-        return;
-      }
-      setUserVotes((prev) => ({ ...prev, [ballotId]: { optionId, cohort } }));
-      await loadBallots();
-    } catch (e) {
-      console.error('Vote request failed', e);
-      setVoteError('Your vote was not recorded. Try again.');
-    }
-  };
 
   const categories = useMemo(() => {
     const cats = new Set(ballots.map((b) => b.category));
@@ -178,11 +121,7 @@ export default function FeedView() {
               <span className="sub">{filtered.length} {filtered.length === 1 ? 'topic' : 'topics'}{cat !== 'All' ? ' · ' + cat : ''}{query ? ' · "' + query + '"' : ''}</span>
             </div>
 
-            {voteError && (
-              <p role="alert" className="vote-error">
-                {voteError}{voteError === 'Sign in to vote.' && <> <a href="/login">Sign in</a></>}
-              </p>
-            )}
+            {voteError && <p role="alert" className="vote-error">{voteError}</p>}
 
             <div className="feed-grid">
               {filtered.map((ballot) => (
@@ -203,6 +142,7 @@ export default function FeedView() {
           </div>
         )}
       </div>
+      <SignInModal open={signInOpen} onClose={closeSignIn} />
     </div>
   );
 }
