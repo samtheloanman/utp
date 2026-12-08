@@ -38,6 +38,9 @@ BEGIN
     IF v_uid IS NULL THEN
         RETURN NEW;
     END IF;
+    -- One limited action at a time per person, so parallel requests cannot all
+    -- pass the count below before any of them is committed.
+    PERFORM pg_advisory_xact_lock(hashtextextended('utp-social:' || v_uid::text, 0));
     IF (SELECT count(*) FROM public.civic_proposals p
          WHERE p.proposer_id = v_uid AND p.kind = 'community_proposal'
            AND p.created_at > now() - interval '24 hours') >= 3 THEN
@@ -51,6 +54,16 @@ CREATE TRIGGER civic_proposals_gate_community
     BEFORE INSERT ON public.civic_proposals
     FOR EACH ROW WHEN (NEW.kind = 'community_proposal')
     EXECUTE FUNCTION private.gate_community_proposal();
+
+-- A rejected or removed community issue is 'archived'. It must not become
+-- public that way, so archived community issues are readable by their author only.
+DROP POLICY IF EXISTS "Published civic proposals are publicly readable" ON public.civic_proposals;
+CREATE POLICY "Published civic proposals are publicly readable" ON public.civic_proposals
+    FOR SELECT
+    USING (
+        (status <> 'draft' AND NOT (kind = 'community_proposal' AND status = 'archived'))
+        OR proposer_id = (SELECT auth.uid())
+    );
 
 -- 3. Upvotes -----------------------------------------------------------------
 ALTER TABLE public.civic_proposals
@@ -139,6 +152,9 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'issue not found' USING ERRCODE = 'P0002';
     END IF;
+    -- One limited action at a time per person, so parallel requests cannot all
+    -- pass the count below before any of them is committed.
+    PERFORM pg_advisory_xact_lock(hashtextextended('utp-social:' || v_uid::text, 0));
     IF (SELECT count(*) FROM public.proposal_comments c
          WHERE c.author_id = v_uid AND c.created_at > now() - interval '1 minute') >= 3
        OR (SELECT count(*) FROM public.proposal_comments c
@@ -161,7 +177,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
            c.author_id = (SELECT auth.uid()) AS is_mine,
            c.status
       FROM public.proposal_comments c
-      JOIN public.civic_proposals p ON p.id = c.proposal_id AND p.status <> 'draft'
+      JOIN public.civic_proposals p ON p.id = c.proposal_id AND p.status IN ('active', 'closed', 'promoted_to_dao')
       LEFT JOIN public.user_profiles up ON up.id = c.author_id
      WHERE c.proposal_id = p_proposal_id
        AND (c.status = 'visible' OR c.author_id = (SELECT auth.uid()))
@@ -193,16 +209,21 @@ BEGIN
     IF v_uid IS NULL THEN
         RAISE EXCEPTION 'sign in required' USING ERRCODE = '28000';
     END IF;
+    -- The target row is locked so reports arriving together are counted one
+    -- after another and the third one always sees the first two.
     IF p_target_type = 'comment' THEN
-        PERFORM 1 FROM public.proposal_comments c WHERE c.id = p_target_id AND c.status = 'visible';
+        PERFORM 1 FROM public.proposal_comments c WHERE c.id = p_target_id AND c.status = 'visible' FOR UPDATE;
     ELSIF p_target_type = 'proposal' THEN
-        PERFORM 1 FROM public.civic_proposals p WHERE p.id = p_target_id AND p.status = 'active';
+        PERFORM 1 FROM public.civic_proposals p WHERE p.id = p_target_id AND p.status = 'active' FOR UPDATE;
     ELSE
         RAISE EXCEPTION 'unknown target type' USING ERRCODE = '22023';
     END IF;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'content not found' USING ERRCODE = 'P0002';
     END IF;
+    -- One limited action at a time per person, so parallel requests cannot all
+    -- pass the count below before any of them is committed.
+    PERFORM pg_advisory_xact_lock(hashtextextended('utp-social:' || v_uid::text, 0));
     IF (SELECT count(*) FROM public.content_reports r
          WHERE r.reporter_id = v_uid AND r.created_at > now() - interval '24 hours') >= 20 THEN
         RAISE EXCEPTION 'report limit reached' USING ERRCODE = '54000';

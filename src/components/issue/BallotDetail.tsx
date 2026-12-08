@@ -105,6 +105,8 @@ export function BallotDetail({ id }: { id: string }) {
             {ballot.closes_at && (
               <p className="deadline"><Icon name="clock" size={13} stroke={1.9} /> Closes {new Date(ballot.closes_at).toLocaleDateString()}</p>
             )}
+
+            <Comments proposalId={ballot.id} />
           </>
         )}
       </main>

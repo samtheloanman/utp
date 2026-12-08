@@ -42,6 +42,23 @@ describe('community issues start pending', () => {
     expect(await sql(asAnon + `SELECT status FROM public.civic_proposals WHERE id = '${id}';`)).toEqual(['active']);
   });
 
+  it('keeps a rejected issue private', async () => {
+    const [alice] = await makeUsers(1);
+    const mod = await makeModerator();
+    const id = await propose(alice, 'Rejected issue');
+    await sql(asUser(mod) + `SELECT public.moderate_content('proposal', '${id}', false) ${quiet}`);
+    expect(await sql(`SELECT status FROM public.civic_proposals WHERE id = '${id}';`)).toEqual(['archived']);
+    expect(await sql(asAnon + `SELECT count(*) FROM public.civic_proposals WHERE id = '${id}';`)).toEqual(['0']);
+    expect(await sql(asAnon + `SELECT count(*) FROM public.civic_proposal_options WHERE proposal_id = '${id}';`)).toEqual(['0']);
+    expect(await sql(asUser(alice) + `SELECT count(*) FROM public.civic_proposals WHERE id = '${id}';`)).toEqual(['1']);
+  });
+
+  it('holds the issue limit when one person submits in parallel', async () => {
+    const [alice] = await makeUsers(1);
+    const results = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => propose(alice, `Parallel issue ${i}`)));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+  });
+
   it('limits a person to three submitted issues a day', async () => {
     const [alice] = await makeUsers(1);
     for (let i = 0; i < 3; i++) await propose(alice, `Issue number ${i}`);
@@ -95,6 +112,19 @@ describe('comments and reports', () => {
     const id = await activeIssue();
     for (let i = 0; i < 3; i++) await sql(asUser(alice) + `SELECT public.add_proposal_comment('${id}', 'c${i}') ${quiet}`);
     await expect(sql(asUser(alice) + `SELECT public.add_proposal_comment('${id}', 'c4');`)).rejects.toThrow(/comment limit reached/);
+  });
+
+  it('holds the comment limit and the report threshold under parallel requests', async () => {
+    const [author, ...reporters] = await makeUsers(4);
+    const id = await activeIssue();
+    const posts = await Promise.allSettled(
+      Array.from({ length: 8 }, (_, i) => sql(asUser(author) + `SELECT public.add_proposal_comment('${id}', 'p${i}') ${quiet}`)),
+    );
+    expect(posts.filter((r) => r.status === 'fulfilled')).toHaveLength(3);
+
+    const [commentId] = await sql(`SELECT id FROM public.proposal_comments WHERE proposal_id = '${id}' LIMIT 1;`);
+    await Promise.all(reporters.map((u) => sql(asUser(u) + `SELECT public.report_content('comment', '${commentId}', '') ${quiet}`)));
+    expect(await sql(`SELECT status FROM public.proposal_comments WHERE id = '${commentId}';`)).toEqual(['pending']);
   });
 
   it('pulls a comment back for review after three different reporters, and a moderator decides', async () => {
