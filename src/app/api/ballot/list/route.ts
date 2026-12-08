@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 50);
     const status = searchParams.get('status') || 'active';
+    const id = searchParams.get('id');
+    if (id !== null && !UUID_RE.test(id)) {
+      return NextResponse.json({ ballots: [], error: 'id must be a valid UUID' }, { status: 400 });
+    }
 
-    const { data: proposals, error: propError } = await supabase
+    const base = supabase
       .from('civic_proposals')
       .select(`
         id,
@@ -23,8 +29,11 @@ export async function GET(req: NextRequest) {
           vote_count
         )
       `)
-      .eq('kind', 'data_poll')
-      .eq('status', status)
+      .eq('kind', 'data_poll');
+
+    // A single ballot is shown whether open or closed; drafts stay private.
+    const scoped = id ? base.eq('id', id).neq('status', 'draft') : base.eq('status', status);
+    const { data: proposals, error: propError } = await scoped
       .order('created_at', { ascending: false })
       .limit(limit);
 
