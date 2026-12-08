@@ -67,4 +67,34 @@ describe('BallotCard component', () => {
     expect(screen.getByText('Cast your vote to shape the tally.')).toBeInTheDocument();
     expect(screen.getByText('0 votes recorded')).toBeInTheDocument();
   });
+
+  it('renders a valid PNG via next/og Satori ImageResponse (populated + empty + NaN-safe)', async () => {
+    const { ImageResponse } = await import('next/og');
+
+    const populated = new ImageResponse(
+      <BallotCard
+        title="Should nations establish an independent international AI safety treaty?"
+        category="AI Governance"
+        totalVotes={1234}
+        options={[
+          { label: 'Yes — binding treaty', votes: 700, percent: 57 },
+          { label: 'No — national regulation', votes: 400, percent: 32 },
+          { label: 'Undecided', votes: 134, percent: Number.NaN },
+        ]}
+      />,
+      BALLOT_OG_SIZE,
+    );
+    const populatedBuf = new Uint8Array(await populated.arrayBuffer());
+    expect(populatedBuf.byteLength).toBeGreaterThan(1000);
+    // PNG magic bytes: 89 50 4E 47
+    expect(Array.from(populatedBuf.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+
+    const empty = new ImageResponse(
+      <BallotCard title="Empty ballot" totalVotes={Number.NaN} options={[]} />,
+      BALLOT_OG_SIZE,
+    );
+    const emptyBuf = new Uint8Array(await empty.arrayBuffer());
+    expect(emptyBuf.byteLength).toBeGreaterThan(1000);
+    expect(Array.from(emptyBuf.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
 });

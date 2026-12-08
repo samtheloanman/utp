@@ -33,7 +33,7 @@ async function fetchPublicBallot(id: string): Promise<EmbedBallot | null> {
         title,
         category,
         status,
-        civic_proposal_options!inner (
+        civic_proposal_options (
           id,
           option_text,
           vote_count

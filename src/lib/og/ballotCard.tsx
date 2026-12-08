@@ -52,7 +52,8 @@ export function BallotCard({
   const hiddenCount = Math.max(0, options.length - MAX_OPTIONS_SHOWN);
   const safeTitle = clampText(title || 'Uniting the People Ballot', 96);
   const safeCategory = category ? clampText(category, 32) : 'Civic Ballot';
-  const formattedTotal = new Intl.NumberFormat('en-US').format(Math.max(0, totalVotes));
+  const safeTotalVotes = Number.isFinite(totalVotes) ? Math.max(0, Math.round(totalVotes)) : 0;
+  const formattedTotal = new Intl.NumberFormat('en-US').format(safeTotalVotes);
 
   return (
     <div
@@ -158,7 +159,8 @@ export function BallotCard({
           </div>
         ) : (
           visibleOptions.map((opt, idx) => {
-            const pct = Math.max(0, Math.min(100, Math.round(opt.percent)));
+            const rawPct = Number.isFinite(opt.percent) ? opt.percent : 0;
+            const pct = Math.max(0, Math.min(100, Math.round(rawPct)));
             return (
               <div
                 key={`${opt.label}-${idx}`}
@@ -230,7 +232,7 @@ export function BallotCard({
         }}
       >
         <span style={{ fontSize: '18px', fontWeight: 600, color: '#2A4750' }}>
-          {formattedTotal} {totalVotes === 1 ? 'vote' : 'votes'} recorded
+          {formattedTotal} {safeTotalVotes === 1 ? 'vote' : 'votes'} recorded
         </span>
         <span style={{ fontSize: '18px', fontWeight: 700, color: '#0E7C96' }}>
           unitingthepeople.org
