@@ -75,8 +75,11 @@ export function useBallotVoting(onRecorded: () => void | Promise<void>) {
           setUserVotes(map);
         }
       }
+      // Only take the saved vote while this page is still mounted; taking it removes
+      // it, so a page being left must leave it for the next page to cast.
+      if (!active) return;
       const pending = takePendingVote();
-      if (!pending || !active) return;
+      if (!pending) return;
       setSignInOpen(false);
       const result = await postVote(pending.ballotId, pending.optionId, pending.cohort);
       if (!active) return;

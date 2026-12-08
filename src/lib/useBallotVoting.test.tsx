@@ -55,4 +55,15 @@ describe('useBallotVoting', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(window.sessionStorage.getItem('utp:pendingVote')).not.toBeNull();
   });
+
+  it('leaves the saved vote for the next page when this one unmounts first', async () => {
+    session = { user: { id: 'u1' } };
+    savePendingVote({ ballotId: B, optionId: O, cohort: 'global' });
+    const fetchMock = mockVote(200);
+    const { unmount } = renderHook(() => useBallotVoting(() => {}));
+    unmount();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem('utp:pendingVote')).not.toBeNull();
+  });
 });
