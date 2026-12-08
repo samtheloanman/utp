@@ -62,7 +62,7 @@ function ProposeForm() {
         setNote({ ok: false, text: body.error ?? 'The proposal could not be saved.' });
         return;
       }
-      setNote({ ok: true, text: 'Proposal submitted.' });
+      setNote({ ok: true, text: 'Submitted for review. It appears publicly once a moderator approves it.' });
       setTitle(''); setDescription(''); setSourceUrl('');
       await load();
     } catch {

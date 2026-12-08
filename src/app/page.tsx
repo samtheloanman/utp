@@ -7,6 +7,7 @@ import { HeroCanvas } from '@/components/ui/HeroCanvas';
 import gsap from 'gsap';
 import { useBallotVoting } from '@/lib/useBallotVoting';
 import { SignInModal } from '@/components/auth/SignInModal';
+import { CommunityFeed } from '@/components/issue/CommunityFeed';
 
 export default function FeedView() {
   const [ballots, setBallots] = useState<Ballot[]>([]);
@@ -135,6 +136,8 @@ export default function FeedView() {
             </div>
           </>
         )}
+
+        {!loading && <CommunityFeed />}
 
         {loading && (
           <div className="section-head">

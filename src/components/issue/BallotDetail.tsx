@@ -8,6 +8,8 @@ import { Icon } from '@/components/ui/icons';
 import { SignInModal } from '@/components/auth/SignInModal';
 import { useBallotVoting } from '@/lib/useBallotVoting';
 import type { Cohort } from '@/lib/pendingVote';
+import { Comments } from '@/components/issue/Comments';
+import { CommunityIssueDetail } from '@/components/issue/CommunityIssueDetail';
 
 const COHORT_LABEL: Record<Cohort, string> = {
   global: 'Global',
@@ -47,6 +49,9 @@ export function BallotDetail({ id }: { id: string }) {
   const cohortTotal = ballot?.cohort_totals[cohort] ?? 0;
   const total = ballot ? ballot.options.reduce((sum, o) => sum + o.vote_count, 0) : 0;
 
+  // Not a priority ballot: it may be a citizen-submitted issue with the same kind of id.
+  if (state === 'missing') return <CommunityIssueDetail id={id} />;
+
   return (
     <div className="app">
       <TopBar onHome={() => router.push('/')} />
@@ -54,7 +59,6 @@ export function BallotDetail({ id }: { id: string }) {
         <Link href="/" className="backlink"><Icon name="arrowLeft" size={16} stroke={2} /> All topics</Link>
 
         {state === 'loading' && <p>Loading…</p>}
-        {state === 'missing' && <p>This topic was not found.</p>}
         {state === 'error' && <p role="alert" className="vote-error">This topic could not be loaded. Try again.</p>}
 
         {ballot && (
@@ -101,6 +105,8 @@ export function BallotDetail({ id }: { id: string }) {
             {ballot.closes_at && (
               <p className="deadline"><Icon name="clock" size={13} stroke={1.9} /> Closes {new Date(ballot.closes_at).toLocaleDateString()}</p>
             )}
+
+            <Comments proposalId={ballot.id} />
           </>
         )}
       </main>
