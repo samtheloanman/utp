@@ -21,17 +21,20 @@ Project memory at .ijfw/memory/. Call `ijfw_memory_prelude` for full context.
 <ijfw-profile>
 Your portable working profile (derived from what you've said/edited; style + expertise only):
 style.formality: casual
-style.energy: steady
-style.terseness: moderate
+style.energy: measured
+style.terseness: expansive
 style.emoji_use: rare
 expertise.markdown: novice
 expertise.python: novice
 expertise.json: novice
 expertise.html: novice
 expertise.typescript: novice
+expertise.txt: novice
 expertise.sql: novice
+expertise.unknown: novice
 expertise.javascript: novice
 expertise.yaml: novice
 expertise.shell: novice
+expertise.csv: novice
 </ijfw-profile>
 <!-- IJFW-MEMORY-END -->
