@@ -109,6 +109,6 @@ describe('ShareButton', () => {
     await waitFor(() => {
       expect(writeTextMock).toHaveBeenCalledWith('https://unitingthepeople.org/issue/issue-99');
     });
-    expect(screen.getByText('Copied')).toBeInTheDocument();
+    expect(await screen.findByText('Copied')).toBeInTheDocument();
   });
 });
