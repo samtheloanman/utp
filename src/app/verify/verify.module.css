@@ -1,0 +1,251 @@
+.shell {
+  min-height: 100vh;
+  padding: 2.5rem 1.25rem 4rem;
+  background: var(--bg-canvas, #f4f8f8);
+  color: var(--text-primary, #0f2429);
+}
+
+.container {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.backLink {
+  display: inline-block;
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-teal, #0e7c7b);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.hero {
+  margin-bottom: 2rem;
+}
+
+.eyebrow {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-teal, #0e7c7b);
+  margin-bottom: 0.5rem;
+}
+
+.title {
+  font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+  line-height: 1.15;
+  margin: 0 0 0.75rem;
+}
+
+.lede {
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: var(--text-secondary, #3d5a60);
+  margin: 0;
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(14, 124, 123, 0.16);
+  border-radius: 16px;
+  padding: 1.75rem;
+  box-shadow: 0 8px 28px rgba(15, 36, 41, 0.06);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary, #0f2429);
+}
+
+.select,
+.input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 36, 41, 0.18);
+  background: #ffffff;
+  font-size: 0.95rem;
+  color: var(--text-primary, #0f2429);
+}
+
+.inputRow {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.inputRow .input {
+  flex: 1 1 260px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.button {
+  padding: 0.7rem 1.35rem;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent-teal, #0e7c7b);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.errorBox {
+  margin-top: 1.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.92rem;
+}
+
+.statusNote {
+  color: var(--text-secondary, #3d5a60);
+}
+
+.results {
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(15, 36, 41, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sectionTag {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-teal, #0e7c7b);
+}
+
+.ballotTitle {
+  margin: 0.25rem 0 0.35rem;
+  font-size: 1.35rem;
+}
+
+.metaLine {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary, #3d5a60);
+}
+
+.checksGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.9rem;
+}
+
+.checkCard {
+  padding: 1rem;
+  border-radius: 12px;
+  background: #f8fbfb;
+  border: 1px solid rgba(14, 124, 123, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.checkLabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary, #3d5a60);
+}
+
+.badgePass,
+.badgeFail {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.badgePass {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badgeFail {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.metricValue {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.hashBlock,
+.tallyBlock,
+.anchorBlock {
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  background: #f8fbfb;
+  border: 1px solid rgba(14, 124, 123, 0.14);
+}
+
+.hashValue {
+  display: block;
+  margin-top: 0.4rem;
+  word-break: break-all;
+  font-size: 0.85rem;
+  color: var(--text-primary, #0f2429);
+}
+
+.subHeading {
+  margin: 0 0 0.6rem;
+  font-size: 0.98rem;
+}
+
+.tallyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tallyRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.92rem;
+}
+
+.anchorDetail {
+  margin: 0.3rem 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-secondary, #3d5a60);
+}
