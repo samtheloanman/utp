@@ -56,7 +56,7 @@ export default function DebatesPage() {
                     <div className={styles.badgeRow}>
                       <span className={sideClassName(talk.side)}>{talk.sideLabel}</span>
                       <span className={`${styles.duration} mono`}>
-                        {talk.venue} · {talk.duration}
+                        {talk.format}
                       </span>
                     </div>
 
@@ -68,12 +68,12 @@ export default function DebatesPage() {
 
                     <div className={styles.actions}>
                       <a
-                        href={talk.watchUrl}
+                        href={talk.searchUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn-ghost btn-sm"
                       >
-                        Watch public talk ↗
+                        Search public talks ↗
                       </a>
                       <Link href={talk.ballotHref} className="btn btn-primary btn-sm">
                         {talk.ballotLabel}

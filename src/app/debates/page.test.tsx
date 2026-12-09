@@ -19,7 +19,7 @@ describe('DebatesPage', () => {
       expect(screen.getByText(talk.sideLabel)).toBeInTheDocument();
     }
 
-    const externalLinks = screen.getAllByRole('link', { name: /Watch public talk/i });
+    const externalLinks = screen.getAllByRole('link', { name: /Search public talks/i });
     expect(externalLinks.length).toBe(CURATED_TALKS.length);
     for (const link of externalLinks) {
       expect(link).toHaveAttribute('target', '_blank');
