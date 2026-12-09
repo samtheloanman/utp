@@ -16,6 +16,7 @@ export default function ModeratePage() {
   const [comments, setComments] = useState<QueuedComment[]>([]);
   const [note, setNote] = useState('');
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
+  const [feedbackError, setFeedbackError] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -27,6 +28,7 @@ export default function ModeratePage() {
       setProposals(data.proposals ?? []);
       setComments(data.comments ?? []);
       const fb = await fetch('/api/feedback?status=new');
+      setFeedbackError(!fb.ok);
       setFeedback(fb.ok ? ((await fb.json()).items ?? []) : []);
       setState('ready');
     } catch {
@@ -116,7 +118,8 @@ export default function ModeratePage() {
             </section>
             <section className="comments">
               <h2>Feedback <span className="comments-count">{feedback.length}</span></h2>
-              {feedback.length === 0 && <p className="comments-empty">No new feedback.</p>}
+              {feedbackError && <p role="alert" className="vote-error">Feedback could not be loaded. Try again.</p>}
+              {!feedbackError && feedback.length === 0 && <p className="comments-empty">No new feedback.</p>}
               <ul className="comment-list">
                 {feedback.map((f) => (
                   <li key={f.id} className="comment">
