@@ -1,0 +1,155 @@
+import { NEWS_SOURCES, type NewsSource, type NewsTier } from './sources';
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  link: string;
+  publishedAt: string;
+  sourceId: string;
+  sourceName: string;
+  tier: NewsTier;
+  region: string;
+  summary: string;
+}
+
+export interface NewsFeedResult {
+  items: NewsItem[];
+  activeSourceCount: number;
+  failedSourceCount: number;
+}
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
+}
+
+function cleanText(input: string, maxLen = 280): string {
+  const plain = decodeHtmlEntities(input)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain.length <= maxLen) return plain;
+  return `${plain.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function extractTag(block: string, tagName: string): string {
+  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+  const match = block.match(re);
+  return match ? match[1].trim() : '';
+}
+
+function extractAtomLink(block: string): string {
+  const attrMatch =
+    block.match(/<link[^>]*rel=["']alternate["'][^>]*href=["']([^"']+)["'][^>]*\/?>/i) ||
+    block.match(/<link[^>]*href=["']([^"']+)["'][^>]*rel=["']alternate["'][^>]*\/?>/i) ||
+    block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+  if (attrMatch?.[1]) return attrMatch[1].trim();
+  return extractTag(block, 'link');
+}
+
+function normalizeDate(raw: string): string {
+  const d = new Date(raw.trim());
+  return Number.isNaN(d.getTime()) ? new Date(0).toISOString() : d.toISOString();
+}
+
+export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsItem[] {
+  const items: NewsItem[] = [];
+  const rssBlocks = xml.match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) ?? [];
+  const atomBlocks = rssBlocks.length > 0 ? [] : (xml.match(/<entry(?:\s[^>]*)?>[\s\S]*?<\/entry>/gi) ?? []);
+  const blocks = rssBlocks.length > 0 ? rssBlocks : atomBlocks;
+
+  for (const block of blocks) {
+    if (items.length >= limit) break;
+
+    const rawTitle = extractTag(block, 'title');
+    const rawLink = rssBlocks.length > 0 ? extractTag(block, 'link') : extractAtomLink(block);
+    const link = decodeHtmlEntities(rawLink).trim();
+    if (!rawTitle || !isSafeHttpUrl(link)) continue;
+
+    const title = cleanText(rawTitle, 200);
+    if (!title) continue;
+
+    const rawDate =
+      extractTag(block, 'pubDate') ||
+      extractTag(block, 'published') ||
+      extractTag(block, 'updated') ||
+      extractTag(block, 'dc:date');
+
+    const rawSummary =
+      extractTag(block, 'description') ||
+      extractTag(block, 'summary') ||
+      extractTag(block, 'content');
+
+    items.push({
+      id: `${source.id}:${link}`,
+      title,
+      link,
+      publishedAt: rawDate ? normalizeDate(rawDate) : new Date(0).toISOString(),
+      sourceId: source.id,
+      sourceName: source.name,
+      tier: source.tier,
+      region: source.region,
+      summary: cleanText(rawSummary, 240),
+    });
+  }
+
+  return items;
+}
+
+export async function fetchIndependentNews(
+  sources: NewsSource[] = NEWS_SOURCES,
+  limitPerSource = 6,
+): Promise<NewsFeedResult> {
+  const results = await Promise.allSettled(
+    sources.map(async (source) => {
+      const res = await fetch(source.feedUrl, {
+        signal: AbortSignal.timeout(6000),
+        next: { revalidate: 600 },
+        headers: { 'User-Agent': 'UnitingThePeople/1.0 (+https://unitingthepeople.org)' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const xml = await res.text();
+      return parseFeedXml(xml, source, limitPerSource);
+    }),
+  );
+
+  const seenLinks = new Set<string>();
+  const items: NewsItem[] = [];
+  let activeSourceCount = 0;
+  let failedSourceCount = 0;
+
+  for (const result of results) {
+    if (result.status === 'fulfilled') {
+      activeSourceCount += 1;
+      for (const item of result.value) {
+        const normalized = item.link.replace(/\/+$/, '');
+        if (seenLinks.has(normalized)) continue;
+        seenLinks.add(normalized);
+        items.push(item);
+      }
+    } else {
+      failedSourceCount += 1;
+    }
+  }
+
+  items.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+
+  return { items, activeSourceCount, failedSourceCount };
+}
