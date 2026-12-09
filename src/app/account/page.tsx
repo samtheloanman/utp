@@ -84,57 +84,60 @@ export default function AccountPage() {
   const loadAccountData = useCallback(async (uid: string) => {
     const supabase = createClient();
 
-    const profileRes = await supabase
-      .from('user_profiles')
-      .select('username,identity_level')
-      .eq('id', uid)
-      .maybeSingle?.();
-    if (profileRes?.data) {
-      const p = profileRes.data as UserProfile;
-      setProfile(p);
-      setUsernameInput(p.username ?? '');
-    }
-
-    const voteRes = await supabase
-      .from('vote_voter_links')
-      .select('ballot_id,current_option_id,current_cohort,last_event_seq,voter_commitment,updated_at')
-      .eq('user_id', uid)
-      .order?.('updated_at', { ascending: false });
-    const rawVotes = (voteRes?.data as VoteReceipt[] | null) ?? [];
-
-    if (rawVotes.length > 0) {
-      const ballotIds = Array.from(new Set(rawVotes.map((v) => v.ballot_id)));
-      const optionIds = Array.from(new Set(rawVotes.map((v) => v.current_option_id)));
-
-      const [ballotsRes, optionsRes] = await Promise.all([
-        supabase.from('civic_proposals').select('id,title').in?.('id', ballotIds),
-        supabase.from('civic_proposal_options').select('id,label').in?.('id', optionIds),
+    try {
+      const [profileRes, voteRes, propRes] = await Promise.all([
+        supabase.from('user_profiles').select('username,identity_level').eq('id', uid).maybeSingle?.(),
+        supabase
+          .from('vote_voter_links')
+          .select('ballot_id,current_option_id,current_cohort,last_event_seq,voter_commitment,updated_at')
+          .eq('user_id', uid)
+          .order?.('updated_at', { ascending: false }),
+        supabase
+          .from('civic_proposals')
+          .select('id,title,category,status,created_at')
+          .eq('proposer_id', uid)
+          .order?.('created_at', { ascending: false }),
       ]);
 
-      const ballotMap = new Map<string, string>(
-        ((ballotsRes?.data as Array<{ id: string; title: string }> | null) ?? []).map((b) => [b.id, b.title]),
-      );
-      const optionMap = new Map<string, string>(
-        ((optionsRes?.data as Array<{ id: string; label: string }> | null) ?? []).map((o) => [o.id, o.label]),
-      );
+      if (profileRes?.data) {
+        const p = profileRes.data as UserProfile;
+        setProfile(p);
+        setUsernameInput(p.username ?? '');
+      }
 
-      setVotes(
-        rawVotes.map((v) => ({
-          ...v,
-          ballotTitle: ballotMap.get(v.ballot_id),
-          optionLabel: optionMap.get(v.current_option_id),
-        })),
-      );
-    } else {
-      setVotes([]);
+      const rawVotes = (voteRes?.data as VoteReceipt[] | null) ?? [];
+
+      if (rawVotes.length > 0) {
+        const ballotIds = Array.from(new Set(rawVotes.map((v) => v.ballot_id)));
+        const optionIds = Array.from(new Set(rawVotes.map((v) => v.current_option_id)));
+
+        const [ballotsRes, optionsRes] = await Promise.all([
+          supabase.from('civic_proposals').select('id,title').in?.('id', ballotIds),
+          supabase.from('civic_proposal_options').select('id,label').in?.('id', optionIds),
+        ]);
+
+        const ballotMap = new Map<string, string>(
+          ((ballotsRes?.data as Array<{ id: string; title: string }> | null) ?? []).map((b) => [b.id, b.title]),
+        );
+        const optionMap = new Map<string, string>(
+          ((optionsRes?.data as Array<{ id: string; label: string }> | null) ?? []).map((o) => [o.id, o.label]),
+        );
+
+        setVotes(
+          rawVotes.map((v) => ({
+            ...v,
+            ballotTitle: ballotMap.get(v.ballot_id),
+            optionLabel: optionMap.get(v.current_option_id),
+          })),
+        );
+      } else {
+        setVotes([]);
+      }
+
+      setProposals((propRes?.data as ProposedIssue[] | null) ?? []);
+    } catch {
+      // Non-fatal: keep existing UI state if secondary profile queries fail.
     }
-
-    const propRes = await supabase
-      .from('civic_proposals')
-      .select('id,title,category,status,created_at')
-      .eq('proposer_id', uid)
-      .order?.('created_at', { ascending: false });
-    setProposals((propRes?.data as ProposedIssue[] | null) ?? []);
   }, []);
 
   useEffect(() => {
@@ -174,20 +177,35 @@ export default function AccountPage() {
     }
     setSavingUsername(true);
     setUsernameNote(null);
-    const { error } = await createClient()
-      .from('user_profiles')
-      .update({ username: trimmed })
-      .eq('id', userId);
-    if (error) {
-      setUsernameNote({ ok: false, text: error.message || 'Could not update username.' });
-    } else {
-      setProfile((prev) => ({
-        username: trimmed,
-        identity_level: prev?.identity_level ?? (links.length > 0 ? 2 : 1),
-      }));
-      setUsernameNote({ ok: true, text: 'Username saved.' });
+    try {
+      const { data, error } = await createClient()
+        .from('user_profiles')
+        .update({ username: trimmed })
+        .eq('id', userId)
+        .select('username');
+      if (error) {
+        const msg =
+          error.code === '23505'
+            ? 'That username is already taken.'
+            : error.message || 'Could not update username.';
+        setUsernameNote({ ok: false, text: msg });
+      } else if (!data || data.length === 0) {
+        setUsernameNote({
+          ok: false,
+          text: 'Profile record not found. Please sign out and sign in again.',
+        });
+      } else {
+        setProfile((prev) => ({
+          username: trimmed,
+          identity_level: prev?.identity_level ?? (links.length > 0 ? 2 : 1),
+        }));
+        setUsernameNote({ ok: true, text: 'Username saved.' });
+      }
+    } catch {
+      setUsernameNote({ ok: false, text: 'Could not update username.' });
+    } finally {
+      setSavingUsername(false);
     }
-    setSavingUsername(false);
   };
 
   const link = async () => {
@@ -207,18 +225,21 @@ export default function AccountPage() {
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
-    await createClient().auth.signOut?.();
-    setSignedIn(false);
-    setUserId(null);
-    setEmail(null);
-    setProfile(null);
-    setLinks([]);
-    setVotes([]);
-    setProposals([]);
-    setSigningOut(false);
+    try {
+      await createClient().auth.signOut?.();
+      setSignedIn(false);
+      setUserId(null);
+      setEmail(null);
+      setProfile(null);
+      setLinks([]);
+      setVotes([]);
+      setProposals([]);
+    } finally {
+      setSigningOut(false);
+    }
   };
 
-  const effectiveLevel = profile?.identity_level ?? (links.length > 0 ? 2 : 1);
+  const effectiveLevel = Math.max(profile?.identity_level ?? 1, links.length > 0 ? 2 : 1);
 
   return (
     <main className={styles.shell}>

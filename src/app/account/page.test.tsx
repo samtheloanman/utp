@@ -31,7 +31,11 @@ vi.mock('@/lib/supabaseAuth/client', () => ({
       if (table === 'user_profiles') {
         return {
           select: () => ({ eq: () => ({ maybeSingle: m.profile }) }),
-          update: (payload: unknown) => ({ eq: (col: string, val: string) => m.updateUsername(payload, col, val) }),
+          update: (payload: unknown) => ({
+            eq: (col: string, val: string) => ({
+              select: () => m.updateUsername(payload, col, val),
+            }),
+          }),
         };
       }
       if (table === 'vote_voter_links') {
@@ -67,7 +71,7 @@ describe('account page', () => {
     m.linkWallet.mockReset();
     m.rows.mockReset().mockResolvedValue({ data: [] });
     m.profile.mockReset().mockResolvedValue({ data: null });
-    m.updateUsername.mockReset().mockResolvedValue({ error: null });
+    m.updateUsername.mockReset().mockResolvedValue({ data: [{ username: 'new_handle' }], error: null });
     m.votes.mockReset().mockResolvedValue({ data: [] });
     m.ballotsIn.mockReset().mockResolvedValue({ data: [] });
     m.optionsIn.mockReset().mockResolvedValue({ data: [] });
@@ -192,5 +196,44 @@ describe('account page', () => {
     fireEvent.click(await findByText('Sign out'));
     await waitFor(() => expect(m.signOut).toHaveBeenCalledTimes(1));
     expect(await findByText('Sign in')).toBeTruthy();
+  });
+
+  it('shows friendly error on duplicate username and missing profile row', async () => {
+    m.getSession.mockResolvedValue({
+      data: { session: { access_token: 't', user: { id: USER_ID } } },
+    });
+    const { findByLabelText, findByText, findByRole } = render(<AccountPage />);
+    const input = await findByLabelText('Username');
+
+    m.updateUsername.mockResolvedValueOnce({ data: null, error: { code: '23505', message: 'duplicate key' } });
+    fireEvent.change(input, { target: { value: 'taken_name' } });
+    fireEvent.click(await findByText('Save username'));
+    expect((await findByRole('alert')).textContent).toBe('That username is already taken.');
+
+    m.updateUsername.mockResolvedValueOnce({ data: [], error: null });
+    fireEvent.change(input, { target: { value: 'fresh_name' } });
+    fireEvent.click(await findByText('Save username'));
+    expect((await findByRole('alert')).textContent).toBe(
+      'Profile record not found. Please sign out and sign in again.',
+    );
+  });
+
+  it('upgrades identity level badge to Level 2 immediately after wallet link when profile level is 1', async () => {
+    m.getSession.mockResolvedValue({
+      data: { session: { access_token: 't', user: { id: USER_ID } } },
+    });
+    m.profile.mockResolvedValue({ data: { username: 'voter1', identity_level: 1 } });
+    m.account = { address: ADDR, isConnected: true };
+    m.linkWallet.mockResolvedValue({ ok: true });
+
+    const { findByTestId, findByText, getByText } = render(<AccountPage />);
+    expect((await findByTestId('identity-level-badge')).textContent).toBe('Level 1 · Signed In');
+
+    m.rows.mockResolvedValue({ data: [{ address: ADDR, chain_id: 31 }] });
+    fireEvent.click(getByText('Link this wallet'));
+    await findByText('Wallet linked to your account.');
+    await waitFor(() =>
+      expect(getByText('Level 2 · Wallet Linked')).toBeTruthy(),
+    );
   });
 });
