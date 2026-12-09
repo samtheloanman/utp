@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { TopBar, BallotCard, Ballot, fmt } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
-import { HeroCanvas } from '@/components/ui/HeroCanvas';
+import { HeroCanvasLazy as HeroCanvas } from '@/components/ui/HeroCanvasLazy';
 import gsap from 'gsap';
 import { useBallotVoting } from '@/lib/useBallotVoting';
 import { SignInModal } from '@/components/auth/SignInModal';
