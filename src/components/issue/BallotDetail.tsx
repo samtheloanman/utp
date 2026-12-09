@@ -10,6 +10,7 @@ import { useBallotVoting } from '@/lib/useBallotVoting';
 import type { Cohort } from '@/lib/pendingVote';
 import { Comments } from '@/components/issue/Comments';
 import { CommunityIssueDetail } from '@/components/issue/CommunityIssueDetail';
+import { ShareButton } from '@/components/share/ShareButton';
 
 const COHORT_LABEL: Record<Cohort, string> = {
   global: 'Global',
@@ -63,7 +64,10 @@ export function BallotDetail({ id }: { id: string }) {
 
         {ballot && (
           <>
-            <h1>{ballot.title}</h1>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <h1 style={{ margin: 0 }}>{ballot.title}</h1>
+              <ShareButton issueId={ballot.id} title={ballot.title} />
+            </div>
             {ballot.description && <p className="lede">{ballot.description}</p>}
 
             <div className="cohort-selector" style={{ marginTop: 20 }}>
