@@ -1,4 +1,4 @@
-import { registerOTel, OTLPHttpJsonTraceExporter } from '@vercel/otel';
+import { registerOTel } from '@vercel/otel';
 
 /** wagmi/MetaMask SDK touch localStorage at import time; give the server a no-op store. */
 function polyfillServerStorage() {
@@ -22,9 +22,5 @@ function polyfillServerStorage() {
  */
 export function register() {
   polyfillServerStorage();
-  const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
-  registerOTel({
-    serviceName: 'utp',
-    ...(endpoint ? { traceExporter: new OTLPHttpJsonTraceExporter({ url: `${endpoint.replace(/\/$/, '')}/v1/traces` }) } : {}),
-  });
+  registerOTel({ serviceName: 'utp' });
 }

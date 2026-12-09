@@ -5,6 +5,5 @@ initBotId({
   protect: [
     { path: '/api/vote', method: 'POST' },
     { path: '/api/propose', method: 'POST' },
-    { path: '/api/oauth/decision', method: 'POST' },
   ],
 });
