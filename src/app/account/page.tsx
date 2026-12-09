@@ -70,7 +70,9 @@ export default function AccountPage() {
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [votes, setVotes] = useState<VoteReceipt[]>([]);
+  const [votesError, setVotesError] = useState<string | null>(null);
   const [proposals, setProposals] = useState<ProposedIssue[]>([]);
+  const [proposalsError, setProposalsError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   const loadLinks = useCallback(async () => {
@@ -105,38 +107,52 @@ export default function AccountPage() {
         setUsernameInput(p.username ?? '');
       }
 
-      const rawVotes = (voteRes?.data as VoteReceipt[] | null) ?? [];
-
-      if (rawVotes.length > 0) {
-        const ballotIds = Array.from(new Set(rawVotes.map((v) => v.ballot_id)));
-        const optionIds = Array.from(new Set(rawVotes.map((v) => v.current_option_id)));
-
-        const [ballotsRes, optionsRes] = await Promise.all([
-          supabase.from('civic_proposals').select('id,title').in?.('id', ballotIds),
-          supabase.from('civic_proposal_options').select('id,label').in?.('id', optionIds),
-        ]);
-
-        const ballotMap = new Map<string, string>(
-          ((ballotsRes?.data as Array<{ id: string; title: string }> | null) ?? []).map((b) => [b.id, b.title]),
-        );
-        const optionMap = new Map<string, string>(
-          ((optionsRes?.data as Array<{ id: string; label: string }> | null) ?? []).map((o) => [o.id, o.label]),
-        );
-
-        setVotes(
-          rawVotes.map((v) => ({
-            ...v,
-            ballotTitle: ballotMap.get(v.ballot_id),
-            optionLabel: optionMap.get(v.current_option_id),
-          })),
-        );
+      if (voteRes?.error) {
+        setVotesError('Could not load your vote history. Please refresh and try again.');
       } else {
-        setVotes([]);
+        setVotesError(null);
+        const rawVotes = (voteRes?.data as VoteReceipt[] | null) ?? [];
+
+        if (rawVotes.length > 0) {
+          const ballotIds = Array.from(new Set(rawVotes.map((v) => v.ballot_id)));
+          const optionIds = Array.from(new Set(rawVotes.map((v) => v.current_option_id)));
+
+          const [ballotsRes, optionsRes] = await Promise.all([
+            supabase.from('civic_proposals').select('id,title').in?.('id', ballotIds),
+            supabase.from('civic_proposal_options').select('id,option_text').in?.('id', optionIds),
+          ]);
+
+          const ballotMap = new Map<string, string>(
+            ((ballotsRes?.data as Array<{ id: string; title: string }> | null) ?? []).map((b) => [b.id, b.title]),
+          );
+          const optionMap = new Map<string, string>(
+            ((optionsRes?.data as Array<{ id: string; option_text: string }> | null) ?? []).map((o) => [
+              o.id,
+              o.option_text,
+            ]),
+          );
+
+          setVotes(
+            rawVotes.map((v) => ({
+              ...v,
+              ballotTitle: ballotMap.get(v.ballot_id),
+              optionLabel: optionMap.get(v.current_option_id),
+            })),
+          );
+        } else {
+          setVotes([]);
+        }
       }
 
-      setProposals((propRes?.data as ProposedIssue[] | null) ?? []);
+      if (propRes?.error) {
+        setProposalsError('Could not load your proposed issues. Please refresh and try again.');
+      } else {
+        setProposalsError(null);
+        setProposals((propRes?.data as ProposedIssue[] | null) ?? []);
+      }
     } catch {
-      // Non-fatal: keep existing UI state if secondary profile queries fail.
+      setVotesError('Could not load your vote history. Please refresh and try again.');
+      setProposalsError('Could not load your proposed issues. Please refresh and try again.');
     }
   }, []);
 
@@ -376,7 +392,11 @@ export default function AccountPage() {
                 <h2 className={styles.sectionTitle}>My votes &amp; receipts</h2>
                 <span className={styles.muted}>{votes.length} recorded</span>
               </div>
-              {votes.length === 0 ? (
+              {votesError ? (
+                <p role="alert" className={styles.statusErr}>
+                  {votesError}
+                </p>
+              ) : votes.length === 0 ? (
                 <p className={styles.muted}>
                   You haven&apos;t cast any votes yet. <Link href="/">Browse active ballots</Link>.
                 </p>
@@ -409,7 +429,11 @@ export default function AccountPage() {
                   + Propose issue
                 </Link>
               </div>
-              {proposals.length === 0 ? (
+              {proposalsError ? (
+                <p role="alert" className={styles.statusErr}>
+                  {proposalsError}
+                </p>
+              ) : proposals.length === 0 ? (
                 <p className={styles.muted}>You haven&apos;t proposed any issues yet.</p>
               ) : (
                 <ul className={styles.list}>

@@ -154,7 +154,7 @@ describe('account page', () => {
       ],
     });
     m.ballotsIn.mockResolvedValue({ data: [{ id: 'ballot-1', title: 'AI Safety Audit Mandate' }] });
-    m.optionsIn.mockResolvedValue({ data: [{ id: 'opt-1', label: 'Support' }] });
+    m.optionsIn.mockResolvedValue({ data: [{ id: 'opt-1', option_text: 'Support' }] });
     m.proposals.mockResolvedValue({
       data: [
         { id: 'prop-1', title: 'Open Municipal Budgets', category: 'Economy', status: 'draft', created_at: '2026-12-08T00:00:00Z' },
@@ -165,6 +165,7 @@ describe('account page', () => {
     expect((await findByTestId('identity-level-badge')).textContent).toBe('Level 3 · Verified Pass');
     expect(await findByText('@civic_voter')).toBeTruthy();
     expect(await findByText('AI Safety Audit Mandate')).toBeTruthy();
+    expect(await findByText('Choice: Support')).toBeTruthy();
     expect(await findByText(/Receipt #42/)).toBeTruthy();
     expect(await findByText('Open Municipal Budgets')).toBeTruthy();
     expect(await findByText('draft')).toBeTruthy();
@@ -235,5 +236,19 @@ describe('account page', () => {
     await waitFor(() =>
       expect(getByText('Level 2 · Wallet Linked')).toBeTruthy(),
     );
+  });
+
+  it('shows error alerts instead of empty states when vote or proposal queries fail', async () => {
+    m.getSession.mockResolvedValue({
+      data: { session: { access_token: 't', user: { id: USER_ID } } },
+    });
+    m.votes.mockResolvedValue({ data: null, error: { message: 'db down' } });
+    m.proposals.mockResolvedValue({ data: null, error: { message: 'db down' } });
+
+    const { findByText, queryByText } = render(<AccountPage />);
+    expect(await findByText('Could not load your vote history. Please refresh and try again.')).toBeTruthy();
+    expect(await findByText('Could not load your proposed issues. Please refresh and try again.')).toBeTruthy();
+    expect(queryByText(/haven't cast any votes yet/i)).toBeNull();
+    expect(queryByText(/haven't proposed any issues yet/i)).toBeNull();
   });
 });
