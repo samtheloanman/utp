@@ -49,13 +49,14 @@ export async function GET(req: NextRequest) {
         .eq('proposal_id', ballotId),
     ]);
 
-    if (chainRes.error || talliesRes.error) {
-      console.error('verify rpc failed', {
+    if (chainRes.error || talliesRes.error || optionsRes.error) {
+      console.error('verify rpc or options fetch failed', {
         chainCode: (chainRes.error as { code?: string } | null)?.code,
         talliesCode: (talliesRes.error as { code?: string } | null)?.code,
+        optionsCode: (optionsRes.error as { code?: string } | null)?.code,
       });
       return NextResponse.json(
-        { error: 'Verification RPC failed' },
+        { error: optionsRes.error ? 'Failed to load ballot tallies' : 'Verification RPC failed' },
         { status: 500 },
       );
     }

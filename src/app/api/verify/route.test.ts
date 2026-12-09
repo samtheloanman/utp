@@ -132,4 +132,43 @@ describe('GET /api/verify', () => {
     const res = await GET(new NextRequest(`http://localhost/api/verify?ballotId=${VALID_UUID}`));
     expect(res.status).toBe(500);
   });
+
+  it('returns 500 when options query fails even if RPCs succeed', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            eq: () => ({
+              neq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: VALID_UUID,
+                    title: 'Test',
+                    category: 'civic',
+                    status: 'active',
+                    head_hash: null,
+                    created_at: '2026-12-01T00:00:00Z',
+                    closes_at: null,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: async () => ({ data: null, error: { code: '57014', message: 'timeout' } }),
+        }),
+      };
+    });
+
+    mockRpc.mockResolvedValue({ data: true, error: null });
+
+    const res = await GET(new NextRequest(`http://localhost/api/verify?ballotId=${VALID_UUID}`));
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.error).toBe('Failed to load ballot tallies');
+  });
 });

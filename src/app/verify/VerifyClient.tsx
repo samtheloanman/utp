@@ -229,7 +229,7 @@ export function VerifyClient() {
             <p className={styles.anchorDetail}>
               <strong>Status:</strong>{' '}
               {result.anchor.status === 'configured' && result.anchor.contractAddress
-                ? `Anchored (${result.anchor.contractAddress})`
+                ? `Contract configured (${result.anchor.contractAddress}) — per-ballot on-chain epoch lookup pending cron activation`
                 : 'Contract ready — pending Chain 31 deployment & cron activation'}
             </p>
             <p className={styles.anchorDetail}>{result.anchor.pqIntegrity}</p>
