@@ -4,6 +4,7 @@ import { Providers } from "@/components/Providers";
 import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
+import { FeedbackWidget } from "@/components/feedback/FeedbackWidget";
 
 export const metadata: Metadata = {
   title: "UTP — Universal Transaction Protocol",
@@ -22,6 +23,7 @@ export default function RootLayout({
           <SmoothScroll>
             {children}
           </SmoothScroll>
+          <FeedbackWidget />
         </Providers>
         <Analytics />
         <SpeedInsights />

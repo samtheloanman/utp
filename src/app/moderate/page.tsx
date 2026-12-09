@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { TopBar } from '@/components/ui/Shared';
 
 interface QueuedProposal { id: string; title: string; description: string | null; source_url: string | null; category: string | null; reason: string }
+interface FeedbackItem { id: string; category: string; message: string; page_url: string | null; status: string; created_at: string; submitter_email: string | null }
 interface QueuedComment { id: string; proposal_id: string; body: string; status: string; reports: number }
 
 /** Review queue for moderators. The database decides who is a moderator; this page only shows the result. */
@@ -14,6 +15,7 @@ export default function ModeratePage() {
   const [proposals, setProposals] = useState<QueuedProposal[]>([]);
   const [comments, setComments] = useState<QueuedComment[]>([]);
   const [note, setNote] = useState('');
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -24,6 +26,8 @@ export default function ModeratePage() {
       const data = await res.json();
       setProposals(data.proposals ?? []);
       setComments(data.comments ?? []);
+      const fb = await fetch('/api/feedback?status=new');
+      setFeedback(fb.ok ? ((await fb.json()).items ?? []) : []);
       setState('ready');
     } catch {
       setState('error');
@@ -46,6 +50,21 @@ export default function ModeratePage() {
       await load();
     } catch {
       setNote('That decision was not saved. Try again.');
+    }
+  };
+
+  const markFeedback = async (id: string, status: 'reviewed' | 'done' | 'dismissed') => {
+    setNote('');
+    try {
+      const res = await fetch('/api/feedback', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status }),
+      });
+      if (!res.ok) setNote('That change was not saved. Try again.');
+      await load();
+    } catch {
+      setNote('That change was not saved. Try again.');
     }
   };
 
@@ -90,6 +109,28 @@ export default function ModeratePage() {
                     <div className="mod-actions">
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => decide('comment', c.id, true)}>Keep</button>
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => decide('comment', c.id, false)}>Hide</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="comments">
+              <h2>Feedback <span className="comments-count">{feedback.length}</span></h2>
+              {feedback.length === 0 && <p className="comments-empty">No new feedback.</p>}
+              <ul className="comment-list">
+                {feedback.map((f) => (
+                  <li key={f.id} className="comment">
+                    <div className="comment-meta">
+                      <b>{f.category}</b>
+                      <span>{new Date(f.created_at).toLocaleString()}</span>
+                      <span>{f.submitter_email || 'Signed out'}</span>
+                    </div>
+                    <p className="comment-body">{f.message}</p>
+                    {f.page_url && <p className="comment-body">Page: {f.page_url}</p>}
+                    <div className="mod-actions">
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => markFeedback(f.id, 'done')}>Done</button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => markFeedback(f.id, 'reviewed')}>Seen</button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => markFeedback(f.id, 'dismissed')}>Dismiss</button>
                     </div>
                   </li>
                 ))}
