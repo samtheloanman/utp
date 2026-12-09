@@ -1,0 +1,241 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
+import styles from './verify.module.css';
+
+interface BallotSummary {
+  id: string;
+  title: string;
+  category: string;
+}
+
+interface VerifyResponse {
+  ballot: {
+    id: string;
+    title: string;
+    category: string;
+    status: string;
+    created_at: string;
+    closes_at: string | null;
+  };
+  verification: {
+    chainValid: boolean;
+    talliesValid: boolean;
+    headHash: string | null;
+    totalVotes: number;
+    verifiedAt: string;
+  };
+  options: Array<{
+    id: string;
+    option_key: string;
+    option_text: string;
+    vote_count: number;
+  }>;
+  anchor: {
+    contractName: string;
+    network: string;
+    contractAddress: string | null;
+    status: 'configured' | 'pending_deployment';
+    pqIntegrity: string;
+  };
+}
+
+export function VerifyClient() {
+  const searchParams = useSearchParams();
+  const initialId = searchParams.get('ballotId') ?? '';
+
+  const [ballots, setBallots] = useState<BallotSummary[]>([]);
+  const [ballotId, setBallotId] = useState(initialId);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<VerifyResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/ballot/list?limit=30')
+      .then((res) => (res.ok ? res.json() : { ballots: [] }))
+      .then((data) => {
+        if (!active) return;
+        const list = Array.isArray(data.ballots) ? data.ballots : [];
+        setBallots(list);
+      })
+      .catch(() => {
+        if (active) setBallots([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const runVerification = useCallback(async (idToVerify: string) => {
+    const trimmed = idToVerify.trim();
+    if (!trimmed) {
+      setError('Select a ballot or paste a ballot UUID to verify.');
+      setResult(null);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/verify?ballotId=${encodeURIComponent(trimmed)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Verification failed.');
+        setResult(null);
+        return;
+      }
+      setResult(data as VerifyResponse);
+    } catch {
+      setError('Network error while contacting the verification endpoint.');
+      setResult(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialId) {
+      runVerification(initialId);
+    }
+  }, [initialId, runVerification]);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    runVerification(ballotId);
+  }
+
+  return (
+    <section className={styles.panel} aria-label="Ballot verification tool">
+      <form onSubmit={handleSubmit} className={styles.form}>
+        {ballots.length > 0 && (
+          <label className={styles.field}>
+            <span className={styles.label}>Choose an active ballot</span>
+            <select
+              className={styles.select}
+              value={ballots.some((b) => b.id === ballotId) ? ballotId : ''}
+              onChange={(e) => {
+                const next = e.target.value;
+                setBallotId(next);
+                if (next) runVerification(next);
+              }}
+            >
+              <option value="">— Select a ballot —</option>
+              {ballots.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title} ({b.category})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        <label className={styles.field}>
+          <span className={styles.label}>Or paste a ballot UUID</span>
+          <div className={styles.inputRow}>
+            <input
+              type="text"
+              className={styles.input}
+              placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+              value={ballotId}
+              onChange={(e) => setBallotId(e.target.value)}
+              aria-label="Ballot UUID"
+            />
+            <button type="submit" className={styles.button} disabled={loading}>
+              {loading ? 'Verifying…' : 'Verify ballot'}
+            </button>
+          </div>
+        </label>
+      </form>
+
+      {error && (
+        <div role="alert" className={styles.errorBox}>
+          {error}
+        </div>
+      )}
+
+      {result && (
+        <div className={styles.results}>
+          <div className={styles.resultHeader}>
+            <div>
+              <span className={styles.sectionTag}>{result.ballot.category}</span>
+              <h2 className={styles.ballotTitle}>{result.ballot.title}</h2>
+              <p className={styles.metaLine}>
+                Ballot ID: <code>{result.ballot.id}</code> · Status:{' '}
+                <strong>{result.ballot.status}</strong> · Checked{' '}
+                {new Date(result.verification.verifiedAt).toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          <div className={styles.checksGrid}>
+            <div className={styles.checkCard}>
+              <span className={styles.checkLabel}>Hash Chain (verify_ballot_chain)</span>
+              <span
+                className={
+                  result.verification.chainValid ? styles.badgePass : styles.badgeFail
+                }
+              >
+                {result.verification.chainValid ? 'VERIFIED' : 'MISMATCH'}
+              </span>
+            </div>
+
+            <div className={styles.checkCard}>
+              <span className={styles.checkLabel}>Tally Consistency (verify_tallies)</span>
+              <span
+                className={
+                  result.verification.talliesValid ? styles.badgePass : styles.badgeFail
+                }
+              >
+                {result.verification.talliesValid ? 'VERIFIED' : 'MISMATCH'}
+              </span>
+            </div>
+
+            <div className={styles.checkCard}>
+              <span className={styles.checkLabel}>Total Verified Votes</span>
+              <span className={styles.metricValue}>
+                {result.verification.totalVotes.toLocaleString()}
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.hashBlock}>
+            <span className={styles.checkLabel}>Chain Head Hash (SHA-256)</span>
+            <code className={styles.hashValue}>
+              {result.verification.headHash ?? '0x0000… (no votes recorded yet)'}
+            </code>
+          </div>
+
+          {result.options.length > 0 && (
+            <div className={styles.tallyBlock}>
+              <h3 className={styles.subHeading}>Verified Option Tallies</h3>
+              <ul className={styles.tallyList}>
+                {result.options.map((opt) => (
+                  <li key={opt.id} className={styles.tallyRow}>
+                    <span>{opt.option_text}</span>
+                    <strong>{opt.vote_count.toLocaleString()}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className={styles.anchorBlock}>
+            <h3 className={styles.subHeading}>Post-Quantum &amp; On-Chain Anchor Status</h3>
+            <p className={styles.anchorDetail}>
+              <strong>Contract:</strong> {result.anchor.contractName} on {result.anchor.network}
+            </p>
+            <p className={styles.anchorDetail}>
+              <strong>Status:</strong>{' '}
+              {result.anchor.status === 'configured' && result.anchor.contractAddress
+                ? `Contract configured (${result.anchor.contractAddress}) — per-ballot on-chain epoch lookup pending cron activation`
+                : 'Contract ready — pending Chain 31 deployment & cron activation'}
+            </p>
+            <p className={styles.anchorDetail}>{result.anchor.pqIntegrity}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
