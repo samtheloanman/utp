@@ -301,7 +301,9 @@ describe('community proposals on the ballot table', () => {
     const [a] = await makeUsers(1);
     const url = link();
     await sql(asUser(a) + propose(a, url));
-    expect(await sql(asAnon + `SELECT o.option_key FROM public.civic_proposal_options o JOIN public.civic_proposals p ON p.id = o.proposal_id
+    // A new proposal is pending review, so only its author can read it and its options.
+    expect(await sql(asAnon + `SELECT count(*) FROM public.civic_proposals WHERE source_url = '${url}';`)).toEqual(['0']);
+    expect(await sql(asUser(a) + `SELECT o.option_key FROM public.civic_proposal_options o JOIN public.civic_proposals p ON p.id = o.proposal_id
       WHERE p.source_url = '${url}' ORDER BY o.sort_order;`)).toEqual(['for', 'against', 'unsure']);
   });
 

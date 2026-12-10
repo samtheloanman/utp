@@ -42,3 +42,11 @@ Civic governance & transparency web platform with smart contracts and congressio
 1. Run `npm run ci:fast` — 0 errors, 0 skipped/weakened tests.
 2. Run `clean-code-guard` on changed production code and `test-guard` on changed tests.
 3. No unused imports, `any` escapes, empty `catch` blocks, hardcoded secrets, or `"ok"` stubs.
+
+<!-- IJFW-MEMORY-START -->
+Project memory at .ijfw/memory/. Call `ijfw_memory_prelude` for full context.
+<!-- IJFW-MEMORY-END -->
+
+<!-- IJFW-AGENTS-START -->
+No project agents yet. Run `ijfw team` to set them up.
+<!-- IJFW-AGENTS-END -->

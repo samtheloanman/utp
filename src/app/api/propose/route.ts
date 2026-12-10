@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { requireUser } from '@/lib/supabaseAuth/requireUser';
 import { createUserScopedClient } from '@/lib/supabaseAuth/userClient';
+import { guardRequest } from '@/lib/edgeGuard';
 
 // The table requires a title of at least 5 characters once trimmed.
 const MIN_TITLE = 5;
@@ -10,7 +11,7 @@ const MAX_DESCRIPTION = 2000;
 const MAX_URL = 2048;
 const MAX_SHORT = 50;
 // Explicit list: proposer_id (an auth user UUID) is never exposed to anonymous callers.
-const PUBLIC_COLUMNS = 'id,title,description,source_url,bias_score,category,status,created_at,bill_id';
+const PUBLIC_COLUMNS = 'id,title,description,source_url,bias_score,category,status,created_at,bill_id,upvote_count';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -36,6 +37,8 @@ function isHttpUrl(v: string): boolean {
  * the session user and vote counts are never accepted from the client.
  */
 export async function POST(req: NextRequest) {
+  const blocked = await guardRequest(req, 'propose');
+  if (blocked) return blocked;
   const auth = await requireUser(req);
   if ('error' in auth) return auth.error;
 
@@ -87,6 +90,9 @@ export async function POST(req: NextRequest) {
       if ((error as { code?: string }).code === '23505') {
         return NextResponse.json({ error: 'This article has already been proposed' }, { status: 409 });
       }
+      if ((error as { code?: string }).code === '54000') {
+        return NextResponse.json({ error: 'You can submit three issues a day. Try again tomorrow.' }, { status: 429 });
+      }
       if ((error as { code?: string }).code === '23503') {
         return NextResponse.json({ error: 'That bill is not stored here' }, { status: 400 });
       }
@@ -110,13 +116,17 @@ export async function GET(req: NextRequest) {
   const parsed = parseInt(searchParams.get('limit') || '', 10);
   const limit = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, MAX_LIMIT) : DEFAULT_LIMIT;
 
-  const { data, error } = await supabase
-    .from('civic_proposals')
-    .select(PUBLIC_COLUMNS)
-    .eq('kind', 'community_proposal')
-    .eq('status', status)
-    .order('created_at', { ascending: false })
-    .limit(limit);
+  const id = searchParams.get('id');
+  if (id !== null && !UUID_RE.test(id)) {
+    return NextResponse.json({ proposals: [], error: 'id must be a valid UUID' }, { status: 400 });
+  }
+  const base = supabase.from('civic_proposals').select(PUBLIC_COLUMNS).eq('kind', 'community_proposal');
+  // Row-level security already hides other people's pending issues.
+  const scoped = id ? base.eq('id', id) : base.eq('status', status);
+  const sorted = searchParams.get('sort') === 'top'
+    ? scoped.order('upvote_count', { ascending: false }).order('created_at', { ascending: false })
+    : scoped.order('created_at', { ascending: false });
+  const { data, error } = await sorted.limit(limit);
 
   if (error) {
     console.error('propose fetch failed', { code: (error as { code?: string }).code });

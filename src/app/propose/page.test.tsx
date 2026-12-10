@@ -28,7 +28,7 @@ describe('propose page', () => {
     await findByText('No proposals yet.');
     expect((getByLabelText('Title') as HTMLInputElement).value).toBe('Budget');
     fireEvent.click(getByText('Submit proposal'));
-    await findByText('Proposal submitted.');
+    await findByText('Submitted for review. It appears publicly once a moderator approves it.');
     const post = fetchMock.mock.calls[1];
     expect(post[1].method).toBe('POST');
     expect(JSON.parse(post[1].body)).toEqual({ title: 'Budget', description: '', sourceUrl: 'https://sfgov.legistar.com/x' });
@@ -45,7 +45,7 @@ describe('propose page', () => {
     const { findByText, getByText } = render(<ProposePage />);
     await findByText('No proposals yet.');
     fireEvent.click(getByText('Submit proposal'));
-    await findByText('Proposal submitted.');
+    await findByText('Submitted for review. It appears publicly once a moderator approves it.');
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).billId).toBe(BILL);
     expect(((await findByText('vote on the bill')) as HTMLAnchorElement).getAttribute('href')).toBe(`/bill/${BILL}`);
   });

@@ -7,6 +7,10 @@ import { scaleMeta, Media, SentimentBar, TrendChart, TopBar, fmt } from '@/compo
 import { Icon, Flag } from '@/components/ui/icons';
 import { VotePanel } from '@/components/issue/VotePanel';
 import { DataStatusBadge } from '@/components/ui/DataStatusBadge';
+import { BallotDetail } from '@/components/issue/BallotDetail';
+import { ShareButton } from '@/components/share/ShareButton';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function AiDebate({ issue }: { issue: Issue }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -167,7 +171,14 @@ function ActivityWidget({ issue }: { issue: Issue }) {
   );
 }
 
-export default function DetailView() {
+export default function IssuePage() {
+  const params = useParams();
+  const id = params?.id as string;
+  // Live ballots have UUID ids; the older sample issues use short slugs.
+  return UUID_RE.test(id ?? '') ? <BallotDetail id={id} /> : <DetailView />;
+}
+
+function DetailView() {
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -215,7 +226,10 @@ export default function DetailView() {
                 {issue.isSample && <span className="mchip solid"><DataStatusBadge status="sample" /></span>}
               </div>
               <h1 className="dtitle">{issue.question}</h1>
-              {issue.billNo && <div className="dbill mono">{issue.billNo}</div>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
+                {issue.billNo && <div className="dbill mono">{issue.billNo}</div>}
+                <ShareButton issueId={issue.id} title={issue.question} />
+              </div>
             </div>
           </Media>
         </div>
