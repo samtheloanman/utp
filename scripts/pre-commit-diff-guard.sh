@@ -21,7 +21,7 @@ fi
 STAGED_FILES=()
 while IFS= read -r f; do
   [[ -n "$f" ]] && STAGED_FILES+=("$f")
-done < <(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM)
+done < <(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACMR)
 
 if [[ ${#STAGED_FILES[@]} -eq 0 ]]; then
   exit 0
@@ -34,7 +34,10 @@ fi
 
 # Deterministic regex fallback for common leaked secrets in added lines
 SECRET_PATTERN='(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----)'
-if git diff --cached -U0 -- . ':!*.lock' ':!package-lock.json' | grep -E '^\+[^+]' | grep -Eq "$SECRET_PATTERN"; then
+# Buffer the diff first: `grep -q` exiting early would SIGPIPE the producer and,
+# under pipefail, turn a match into a pass.
+STAGED_DIFF="$(git diff --cached -U0 -- . ':!*.lock' ':!package-lock.json')"
+if grep -E '^\+[^+]' <<<"$STAGED_DIFF" | grep -E "$SECRET_PATTERN" >/dev/null; then
   echo "[pre-commit] FAIL: Potential hardcoded secret detected in staged diff. Remove it and load via env/Secret Manager." >&2
   exit 1
 fi
@@ -66,6 +69,17 @@ run_eslint_in() {
       "$@")
   fi
 }
+
+# ESLint reads the working tree, so a partially staged file could hide a staged
+# violation behind an unstaged fix. Require JS/TS files to be fully staged.
+if [[ ${#TS_FILES[@]} -gt 0 ]]; then
+  PARTIAL="$(git -c core.quotepath=false diff --name-only -- "${TS_FILES[@]}")"
+  if [[ -n "$PARTIAL" ]]; then
+    echo "[pre-commit] FAIL: JS/TS files have unstaged changes; stage or stash them so lint sees what you commit:" >&2
+    echo "$PARTIAL" >&2
+    exit 1
+  fi
+fi
 
 FALLBACK_TS_FILES=()
 if [[ ${#TS_FILES[@]} -gt 0 ]]; then
