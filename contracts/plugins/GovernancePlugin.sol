@@ -54,7 +54,11 @@ contract GovernancePlugin is
         uint32 votingPeriod; // blocks the vote stays open
         uint256 proposalThreshold; // min UTP votes to propose
         uint256 quorumPercent; // % of past total supply (0-100)
+        uint256 quorumFloor; // absolute minimum quorum in votes (HumanPass: passes); 0 disables
     }
+
+    /// @notice Absolute quorum floor, so a tiny electorate cannot pass proposals alone.
+    uint256 public immutable quorumFloor;
 
     constructor(
         IVotes token,
@@ -71,6 +75,7 @@ contract GovernancePlugin is
     {
         if (requireHybridAuth_ && pqVerifier_ == address(0)) revert HybridVerifierMissing();
         pqVerifier = IPQVerifier(pqVerifier_);
+        quorumFloor = cfg.quorumFloor;
         requireHybridAuth = requireHybridAuth_;
     }
 
@@ -127,8 +132,10 @@ contract GovernancePlugin is
         return super.proposalThreshold();
     }
 
+    /// @notice max(quorumPercent of past supply, quorumFloor).
     function quorum(uint256 blockNumber) public view override(Governor, GovernorVotesQuorumFraction) returns (uint256) {
-        return super.quorum(blockNumber);
+        uint256 fractional = super.quorum(blockNumber);
+        return fractional > quorumFloor ? fractional : quorumFloor;
     }
 
     function state(uint256 proposalId) public view override(Governor, GovernorTimelockControl) returns (ProposalState) {

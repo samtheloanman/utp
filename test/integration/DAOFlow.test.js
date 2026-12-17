@@ -18,7 +18,7 @@ describe("UtP DAO - end-to-end on the shipped deploy wiring", function () {
       votingDelay: 1,
       votingPeriod: 10,
       proposalThreshold: ethers.parseEther("100"),
-      quorumPercent: 4,
+      quorumPercent: 4, quorumFloor: 0,
       timelockMinDelay: 3600,
     });
     c = d.contracts; a = d.addresses; params = d.params;

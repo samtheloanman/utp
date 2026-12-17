@@ -65,6 +65,7 @@ async function deployCore(ethers, deployer, params, logger) {
       votingPeriod: p.votingPeriod,
       proposalThreshold: p.proposalThreshold,
       quorumPercent: p.quorumPercent,
+      quorumFloor: p.quorumFloor ?? 0n,
     },
     p.pqVerifier,
     p.requireHybridAuth,
