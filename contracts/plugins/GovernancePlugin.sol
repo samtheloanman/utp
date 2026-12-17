@@ -16,6 +16,11 @@ interface IPQVerifier {
     function verify(bytes calldata pk, bytes calldata m, bytes calldata sig, string calldata aux) external view returns (bool);
 }
 
+/// @dev Optional proposer check (HumanPass + steward or reputation). See ProposerGate.
+interface IProposerGate {
+    function canPropose(address account) external view returns (bool);
+}
+
 /**
  * @title GovernancePlugin
  * @notice Binding, token-weighted governance for the UtP DAO.
@@ -55,7 +60,13 @@ contract GovernancePlugin is
         uint256 proposalThreshold; // min UTP votes to propose
         uint256 quorumPercent; // % of past total supply (0-100)
         uint256 quorumFloor; // absolute minimum quorum in votes (HumanPass: passes); 0 disables
+        address proposerGate; // IProposerGate consulted on every proposal; zero disables
     }
+
+    /// @notice Proposer gate. Zero means any account meeting proposalThreshold may propose.
+    IProposerGate public immutable proposerGate;
+
+    error ProposerNotAllowed(address proposer);
 
     /// @notice Absolute quorum floor, so a tiny electorate cannot pass proposals alone.
     uint256 public immutable quorumFloor;
@@ -76,6 +87,7 @@ contract GovernancePlugin is
         if (requireHybridAuth_ && pqVerifier_ == address(0)) revert HybridVerifierMissing();
         pqVerifier = IPQVerifier(pqVerifier_);
         quorumFloor = cfg.quorumFloor;
+        proposerGate = IProposerGate(cfg.proposerGate);
         requireHybridAuth = requireHybridAuth_;
     }
 
@@ -182,6 +194,9 @@ contract GovernancePlugin is
         string memory description,
         address proposer
     ) internal override(Governor, GovernorStorage) returns (uint256) {
+        if (address(proposerGate) != address(0) && !proposerGate.canPropose(proposer)) {
+            revert ProposerNotAllowed(proposer);
+        }
         return super._propose(targets, values, calldatas, description, proposer);
     }
 

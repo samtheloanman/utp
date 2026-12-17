@@ -32,7 +32,7 @@ describe("HumanPass governance (one person, one vote, quorum floor)", function (
             .deploy(await timelock.getAddress(), deployer.address, attestor.address, 50);
         gov = await (await ethers.getContractFactory("GovernancePlugin")).deploy(
             await pass.getAddress(), await timelock.getAddress(),
-            { votingDelay: 1, votingPeriod: 10, proposalThreshold: 0, quorumPercent: 10, quorumFloor: 3 },
+            { votingDelay: 1, votingPeriod: 10, proposalThreshold: 0, quorumPercent: 10, quorumFloor: 3, proposerGate: ethers.ZeroAddress },
             ethers.ZeroAddress, false
         );
         await timelock.grantRole(await timelock.PROPOSER_ROLE(), await gov.getAddress());

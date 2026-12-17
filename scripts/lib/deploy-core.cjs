@@ -18,6 +18,33 @@ function log(logger, msg) {
   if (logger) logger(msg);
 }
 
+/** Grants the final permission state and strips the deployer. Shared by deployCore and deployRelaunch. */
+async function wireCore({ dao, timelock, governance, registry }, deployer, guardian, send, logger) {
+  const daoAddr = await dao.getAddress();
+  const tlAddr = await timelock.getAddress();
+  const govAddr = await governance.getAddress();
+  const PROPOSER = await timelock.PROPOSER_ROLE();
+  const CANCELLER = await timelock.CANCELLER_ROLE();
+  const TL_ADMIN = await timelock.DEFAULT_ADMIN_ROLE();
+  const ROOT = await dao.ROOT_PERMISSION_ID();
+  const UNINSTALL = await dao.UNINSTALL_PLUGIN_PERMISSION_ID();
+
+  log(logger, "Wiring permissions");
+  await send("timelock: governance = proposer", timelock.grantRole(PROPOSER, govAddr));
+  await send("timelock: governance = canceller", timelock.grantRole(CANCELLER, govAddr));
+  if (guardian !== ZERO) {
+    await send(`timelock: guardian ${guardian} = canceller`, timelock.grantRole(CANCELLER, guardian));
+  }
+  await send("dao: timelock = ROOT", dao.grant(daoAddr, tlAddr, ROOT));
+  await send("dao: registry = UNINSTALL_PLUGIN", dao.grant(daoAddr, await registry.getAddress(), UNINSTALL));
+  await send("registry: install governance plugin", registry.installPlugin(govAddr));
+
+  log(logger, "Removing deployer privileges");
+  await send("dao: revoke deployer ROOT", dao.revoke(daoAddr, deployer.address, ROOT));
+  await send("timelock: deployer renounces admin", timelock.renounceRole(TL_ADMIN, deployer.address));
+
+}
+
 async function deployCore(ethers, deployer, params, logger) {
   const p = {
     initialHolder: deployer.address,
@@ -66,6 +93,7 @@ async function deployCore(ethers, deployer, params, logger) {
       proposalThreshold: p.proposalThreshold,
       quorumPercent: p.quorumPercent,
       quorumFloor: p.quorumFloor ?? 0n,
+      proposerGate: p.proposerGate ?? ZERO,
     },
     p.pqVerifier,
     p.requireHybridAuth,
@@ -78,26 +106,7 @@ async function deployCore(ethers, deployer, params, logger) {
   if ((await appConfig.owner()).toLowerCase() !== tlAddr.toLowerCase()) {
     throw new Error(`AppConfig owner mismatch: got ${await appConfig.owner()}, expected timelock ${tlAddr}`);
   }
-  const govAddr = await governance.getAddress();
-  const PROPOSER = await timelock.PROPOSER_ROLE();
-  const CANCELLER = await timelock.CANCELLER_ROLE();
-  const TL_ADMIN = await timelock.DEFAULT_ADMIN_ROLE();
-  const ROOT = await dao.ROOT_PERMISSION_ID();
-  const UNINSTALL = await dao.UNINSTALL_PLUGIN_PERMISSION_ID();
-
-  log(logger, "Wiring permissions");
-  await send("timelock: governance = proposer", timelock.grantRole(PROPOSER, govAddr));
-  await send("timelock: governance = canceller", timelock.grantRole(CANCELLER, govAddr));
-  if (p.guardian !== ZERO) {
-    await send(`timelock: guardian ${p.guardian} = canceller`, timelock.grantRole(CANCELLER, p.guardian));
-  }
-  await send("dao: timelock = ROOT", dao.grant(daoAddr, tlAddr, ROOT));
-  await send("dao: registry = UNINSTALL_PLUGIN", dao.grant(daoAddr, await registry.getAddress(), UNINSTALL));
-  await send("registry: install governance plugin", registry.installPlugin(govAddr));
-
-  log(logger, "Removing deployer privileges");
-  await send("dao: revoke deployer ROOT", dao.revoke(daoAddr, deployer.address, ROOT));
-  await send("timelock: deployer renounces admin", timelock.renounceRole(TL_ADMIN, deployer.address));
+  await wireCore({ dao, timelock, governance, registry }, deployer, p.guardian, send, logger);
 
   return {
     addresses: deployed,
@@ -144,4 +153,4 @@ async function verifyCore(core, deployerAddress, logger) {
   return checks.length;
 }
 
-module.exports = { deployCore, verifyCore, ZERO };
+module.exports = { deployCore, verifyCore, wireCore, ZERO };

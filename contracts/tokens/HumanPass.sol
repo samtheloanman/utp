@@ -24,6 +24,7 @@ contract HumanPass is ERC721, EIP712, ERC721Votes {
     uint256 private _nextId = 1;
     mapping(bytes32 => uint256) public passOfNullifier; // 0 = free
     mapping(uint256 => bytes32) public nullifierOfPass;
+    mapping(address => uint256) public passOfHolder; // 0 = none
     mapping(bytes32 => uint256) public mintNonce;
     mapping(uint256 => uint256) public mintedOnDay;
 
@@ -84,6 +85,7 @@ contract HumanPass is ERC721, EIP712, ERC721Votes {
         tokenId = _nextId++;
         passOfNullifier[nullifierHash] = tokenId;
         nullifierOfPass[tokenId] = nullifierHash;
+        passOfHolder[to] = tokenId;
         _safeMint(to, tokenId);
         _delegate(to, to);
         emit PassMinted(to, tokenId, nullifierHash);
@@ -93,6 +95,7 @@ contract HumanPass is ERC721, EIP712, ERC721Votes {
 
     function revoke(uint256 tokenId) external onlyTimelock {
         bytes32 n = nullifierOfPass[tokenId];
+        delete passOfHolder[ownerOf(tokenId)];
         _burn(tokenId);
         delete passOfNullifier[n];
         delete nullifierOfPass[tokenId];

@@ -372,7 +372,7 @@ describe("Wave 2 & Wave 3 DAO POC (GovernorStorage + AppConfig + 4-Role Distribu
         votingDelay: VOTING_DELAY,
         votingPeriod: VOTING_PERIOD,
         proposalThreshold: ethers.parseEther("10000"),
-        quorumPercent: 4, quorumFloor: 0, // 400,000 UTP quorum -> requires BOTH voterA (250k) and voterB (250k)
+        quorumPercent: 4, quorumFloor: 0, proposerGate: ethers.ZeroAddress, // 400,000 UTP quorum -> requires BOTH voterA (250k) and voterB (250k)
         timelockMinDelay: TIMELOCK_DELAY,
         guardian: guardian.address,
       });
@@ -548,7 +548,7 @@ describe("Wave 2 & Wave 3 DAO POC (GovernorStorage + AppConfig + 4-Role Distribu
         votingDelay: VOTING_DELAY,
         votingPeriod: VOTING_PERIOD,
         proposalThreshold: ethers.parseEther("10000"),
-        quorumPercent: 4, quorumFloor: 0,
+        quorumPercent: 4, quorumFloor: 0, proposerGate: ethers.ZeroAddress,
         timelockMinDelay: TIMELOCK_DELAY,
         guardian: guardian.address,
       });

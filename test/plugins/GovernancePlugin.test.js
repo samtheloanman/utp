@@ -24,7 +24,7 @@ describe("GovernancePlugin (OZ Governor + Timelock)", function () {
       votingDelay: VOTING_DELAY,
       votingPeriod: VOTING_PERIOD,
       proposalThreshold: ethers.parseEther("1000"),
-      quorumPercent: 4, quorumFloor: 0, // 40,000 UTP
+      quorumPercent: 4, quorumFloor: 0, proposerGate: ethers.ZeroAddress, // 40,000 UTP
       timelockMinDelay: DELAY,
       guardian: guardian.address,
       ...overrides,
@@ -298,7 +298,7 @@ describe("GovernancePlugin (OZ Governor + Timelock)", function () {
     it("refuses to deploy with hybrid required but no verifier", async function () {
       const G = await ethers.getContractFactory("GovernancePlugin");
       await expect(
-        G.deploy(addrs.UTPToken, addrs.UtPTimelock, { votingDelay: 1, votingPeriod: 5, proposalThreshold: 0, quorumPercent: 4, quorumFloor: 0 }, ethers.ZeroAddress, true)
+        G.deploy(addrs.UTPToken, addrs.UtPTimelock, { votingDelay: 1, votingPeriod: 5, proposalThreshold: 0, quorumPercent: 4, quorumFloor: 0, proposerGate: ethers.ZeroAddress }, ethers.ZeroAddress, true)
       ).to.be.revertedWithCustomError(G, "HybridVerifierMissing");
     });
 
