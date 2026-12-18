@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import type { Hex } from 'viem';
 import {
   VOTE_ANCHOR_CHAIN_ID,
   ballotIdToBytes32,
@@ -8,6 +9,7 @@ import {
   computeTallyHash,
   normalizeBytes32,
   readOnChainAnchor,
+  readOnChainReceipt,
   resolveVoteAnchorAddress,
   writeOnChainAnchor,
 } from '@/lib/voteAnchor';
@@ -101,7 +103,8 @@ interface AnchorBallotResult {
     | 'error';
   epoch?: number;
   txHash?: string;
-  blockNumber?: number;
+  blockNumber?: number | null;
+  confirmed?: boolean;
   voteCount?: number;
   headHash?: string;
   tallyHash?: string;
@@ -177,7 +180,7 @@ async function handle(req: Request) {
           .eq('proposal_id', ballot.id),
         db
           .from('vote_anchors')
-          .select('epoch, head_hash, tally_hash, vote_count')
+          .select('id, epoch, tx_hash, block_number, head_hash, tally_hash, vote_count')
           .eq('ballot_id', ballot.id)
           .eq('chain_id', VOTE_ANCHOR_CHAIN_ID)
           .order('epoch', { ascending: false })
@@ -209,7 +212,10 @@ async function handle(req: Request) {
       const billContentHash = normalizeBytes32(ballot.bill_content_sha256);
 
       const prevAnchor = latestDbAnchorRes.data as {
+        id?: string;
         epoch: number;
+        tx_hash?: string;
+        block_number?: number | null;
         head_hash: string;
         tally_hash: string;
         vote_count: number;
@@ -221,13 +227,39 @@ async function handle(req: Request) {
         prevAnchor.tally_hash.toLowerCase() === tallyHash.toLowerCase() &&
         Number(prevAnchor.vote_count) === totalVotes
       ) {
-        results.push({
-          ballotId: ballot.id,
-          status: 'skipped_unchanged',
-          epoch: prevAnchor.epoch,
-          voteCount: totalVotes,
-        });
-        continue;
+        let reconciledBlock: number | null | undefined = prevAnchor.block_number;
+        let reverted = false;
+
+        if (!dryRun && prevAnchor.block_number === null && prevAnchor.tx_hash) {
+          const onChainReceipt = await readOnChainReceipt(prevAnchor.tx_hash as Hex);
+          if (onChainReceipt.status === 'confirmed' && onChainReceipt.blockNumber !== null) {
+            reconciledBlock = onChainReceipt.blockNumber;
+            const updatePayload: Record<string, unknown> = {
+              block_number: onChainReceipt.blockNumber,
+            };
+            if (onChainReceipt.anchoredAtIso) {
+              updatePayload.anchored_at = onChainReceipt.anchoredAtIso;
+            }
+            const anchorsTable = db.from('vote_anchors');
+            if (prevAnchor.id && typeof anchorsTable?.update === 'function') {
+              await anchorsTable.update(updatePayload).eq('id', prevAnchor.id);
+            }
+          } else if (onChainReceipt.status === 'reverted') {
+            reverted = true;
+          }
+        }
+
+        if (!reverted) {
+          results.push({
+            ballotId: ballot.id,
+            status: 'skipped_unchanged',
+            epoch: prevAnchor.epoch,
+            ...(prevAnchor.tx_hash ? { txHash: prevAnchor.tx_hash } : {}),
+            ...(reconciledBlock !== undefined ? { blockNumber: reconciledBlock } : {}),
+            voteCount: totalVotes,
+          });
+          continue;
+        }
       }
 
       const [chainRes, talliesRes, eventsRes] = await Promise.all([
@@ -262,6 +294,15 @@ async function handle(req: Request) {
       const rowHashes = ((eventsRes.data ?? []) as Array<{ row_hash: string }>).map((e) =>
         normalizeBytes32(e.row_hash),
       );
+      const latestRowHash = rowHashes[rowHashes.length - 1];
+      if (!latestRowHash || latestRowHash.toLowerCase() !== headHash.toLowerCase()) {
+        results.push({
+          ballotId: ballot.id,
+          status: 'skipped_integrity_failed',
+          error: 'Snapshot mismatch between ballot head_hash and vote_events; will retry next run',
+        });
+        continue;
+      }
       const merkleRoot = computeMerkleRoot(rowHashes);
       const ballotIdBytes32 = ballotIdToBytes32(ballot.id);
 
@@ -360,6 +401,7 @@ async function handle(req: Request) {
         epoch: nextEpoch,
         txHash: receipt.txHash,
         blockNumber: receipt.blockNumber,
+        confirmed: receipt.confirmed ?? receipt.blockNumber !== null,
         voteCount: totalVotes,
         headHash,
         tallyHash,

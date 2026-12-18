@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const mockFrom = vi.fn();
 const mockRpc = vi.fn();
 const mockReadOnChainAnchor = vi.fn();
+const mockReadOnChainReceipt = vi.fn();
 const mockWriteOnChainAnchor = vi.fn();
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -17,6 +18,7 @@ vi.mock('@/lib/voteAnchor', async () => {
   return {
     ...actual,
     readOnChainAnchor: (...args: unknown[]) => mockReadOnChainAnchor(...args),
+    readOnChainReceipt: (...args: unknown[]) => mockReadOnChainReceipt(...args),
     writeOnChainAnchor: (...args: unknown[]) => mockWriteOnChainAnchor(...args),
   };
 });
@@ -377,7 +379,7 @@ describe('GET/POST /api/anchor', () => {
 
   it('paginates vote_events past 1000 rows so merkleRoot covers all events', async () => {
     const page1 = Array.from({ length: 1000 }, () => ({ row_hash: `0x${'11'.repeat(32)}` as const }));
-    const page2 = [{ row_hash: `0x${'22'.repeat(32)}` as const }];
+    const page2 = [{ row_hash: HEAD_HEX }];
     const expectedRoot = computeMerkleRoot([...page1, ...page2].map((e) => e.row_hash));
     const rangeMock = vi
       .fn()
@@ -524,5 +526,244 @@ describe('GET/POST /api/anchor', () => {
     expect(body.anchored).toBe(0);
     expect(body.failed).toBe(1);
     expect(body.results[0].status).toBe('error');
+  });
+
+  it('persists pending receipt (block_number=null) when receipt confirmation times out', async () => {
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            neq: () => ({
+              order: async () => ({
+                data: [{ id: BALLOT_ID, title: 'Slow RSK Block', status: 'active', head_hash: HEAD_HEX, bill_content_sha256: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'civic_proposal_options') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: [{ option_key: 'for', vote_count: 1 }], error: null }),
+          }),
+        };
+      }
+      if (table === 'vote_events') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({ data: [{ row_hash: HEAD_HEX }], error: null }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+        insert: (...args: unknown[]) => mockInsert(...args),
+      };
+    });
+
+    mockRpc.mockResolvedValue({ data: true, error: null });
+    mockReadOnChainAnchor.mockResolvedValue({
+      configured: true,
+      contractAddress: CONTRACT_ADDR,
+      ballotIdBytes32: `0x${'33'.repeat(32)}`,
+      latestEpoch: 0,
+      anchor: null,
+      rpcError: null,
+    });
+    mockWriteOnChainAnchor.mockResolvedValue({
+      txHash: TX_HASH,
+      blockNumber: null,
+      anchoredAtIso: '2026-12-18T10:00:00.000Z',
+      confirmed: false,
+    });
+
+    const res = await POST(
+      new Request('http://localhost/api/anchor?limit=1', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.anchored).toBe(1);
+    expect(body.failed).toBe(0);
+    expect(body.results[0]).toMatchObject({
+      ballotId: BALLOT_ID,
+      status: 'anchored',
+      epoch: 1,
+      txHash: TX_HASH,
+      blockNumber: null,
+      confirmed: false,
+    });
+    expect(mockInsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ballot_id: BALLOT_ID,
+        epoch: 1,
+        tx_hash: TX_HASH,
+        block_number: null,
+      }),
+    );
+  });
+
+  it('reconciles a pending vote_anchors row once the tx is confirmed on-chain', async () => {
+    const options = [{ option_key: 'for', vote_count: 1 }];
+    const expectedTallyHash = computeTallyHash(BALLOT_ID, options);
+    const mockUpdateEq = vi.fn().mockResolvedValue({ error: null });
+    const mockUpdate = vi.fn().mockReturnValue({ eq: mockUpdateEq });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            neq: () => ({
+              order: async () => ({
+                data: [{ id: BALLOT_ID, title: 'Pending Receipt', status: 'active', head_hash: HEAD_HEX, bill_content_sha256: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'civic_proposal_options') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: options, error: null }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      id: 'anchor-row-1',
+                      epoch: 1,
+                      tx_hash: TX_HASH,
+                      block_number: null,
+                      head_hash: HEAD_HEX,
+                      tally_hash: expectedTallyHash,
+                      vote_count: 1,
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        }),
+        update: (...args: unknown[]) => mockUpdate(...args),
+      };
+    });
+
+    mockReadOnChainReceipt.mockResolvedValue({
+      status: 'confirmed',
+      blockNumber: 8414038,
+      anchoredAtIso: '2026-12-18T06:46:30.000Z',
+    });
+
+    const res = await POST(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.skipped).toBe(1);
+    expect(body.results[0]).toMatchObject({
+      ballotId: BALLOT_ID,
+      status: 'skipped_unchanged',
+      epoch: 1,
+      txHash: TX_HASH,
+      blockNumber: 8414038,
+    });
+    expect(mockUpdate).toHaveBeenCalledWith({
+      block_number: 8414038,
+      anchored_at: '2026-12-18T06:46:30.000Z',
+    });
+    expect(mockUpdateEq).toHaveBeenCalledWith('id', 'anchor-row-1');
+    expect(mockWriteOnChainAnchor).not.toHaveBeenCalled();
+  });
+
+  it('skips anchoring when vote_events tail row_hash diverges from ballot head_hash (concurrent vote skew)', async () => {
+    const newerHash = `0x${'cd'.repeat(32)}` as const;
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            neq: () => ({
+              order: async () => ({
+                data: [{ id: BALLOT_ID, title: 'Concurrent Vote', status: 'active', head_hash: HEAD_HEX, bill_content_sha256: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'civic_proposal_options') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: [{ option_key: 'for', vote_count: 2 }], error: null }),
+          }),
+        };
+      }
+      if (table === 'vote_events') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({
+                data: [{ row_hash: HEAD_HEX }, { row_hash: newerHash }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    mockRpc.mockResolvedValue({ data: true, error: null });
+
+    const res = await POST(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.anchored).toBe(0);
+    expect(body.skipped).toBe(1);
+    expect(body.results[0].status).toBe('skipped_integrity_failed');
+    expect(body.results[0].error).toMatch(/Snapshot mismatch/i);
+    expect(mockWriteOnChainAnchor).not.toHaveBeenCalled();
   });
 });
