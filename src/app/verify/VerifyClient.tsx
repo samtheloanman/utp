@@ -53,6 +53,8 @@ interface VerifyResponse {
     } | null;
     matchesCurrentHead?: boolean | null;
     matchesCurrentVoteCount?: boolean | null;
+    matchesCurrentTally?: boolean | null;
+    ledgerComparison?: 'matches' | 'new_activity_pending' | 'mismatch' | null;
     latestReceipt?: {
       epoch: number;
       txHash: string;
@@ -251,14 +253,18 @@ export function VerifyClient() {
               {result.anchor.status === 'anchored' && (
                 <span
                   className={
-                    result.anchor.matchesCurrentHead && result.anchor.matchesCurrentVoteCount
+                    result.anchor.ledgerComparison === 'matches'
                       ? styles.badgePass
-                      : styles.badgeWarn
+                      : result.anchor.ledgerComparison === 'mismatch'
+                        ? styles.badgeFail
+                        : styles.badgeWarn
                   }
                 >
-                  {result.anchor.matchesCurrentHead && result.anchor.matchesCurrentVoteCount
+                  {result.anchor.ledgerComparison === 'matches'
                     ? `ANCHORED · EPOCH ${result.anchor.latestEpoch} MATCHES LEDGER`
-                    : `ANCHORED · EPOCH ${result.anchor.latestEpoch} (NEW VOTES PENDING NEXT EPOCH)`}
+                    : result.anchor.ledgerComparison === 'mismatch'
+                      ? `ANCHOR MISMATCH · EPOCH ${result.anchor.latestEpoch} DIVERGED FROM LEDGER`
+                      : `ANCHORED · EPOCH ${result.anchor.latestEpoch} (NEW ACTIVITY PENDING NEXT EPOCH)`}
                 </span>
               )}
               {result.anchor.status === 'not_yet_anchored' && (
@@ -309,7 +315,11 @@ export function VerifyClient() {
                 </p>
                 {result.anchor.latestReceipt && (
                   <p className={styles.anchorDetail}>
-                    <strong>Anchor Tx:</strong>{' '}
+                    <strong>
+                      {result.anchor.latestReceipt.epoch === result.anchor.onChain.epoch
+                        ? 'Anchor Tx:'
+                        : `Latest DB Receipt (Epoch #${result.anchor.latestReceipt.epoch}):`}
+                    </strong>{' '}
                     <a
                       href={result.anchor.latestReceipt.explorerUrl}
                       target="_blank"

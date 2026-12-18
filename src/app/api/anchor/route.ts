@@ -19,6 +19,66 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const DEFAULT_LIMIT = 2;
 const MAX_LIMIT = 10;
 const TX_TIME_BUDGET_MS = 38_000;
+const BALLOTS_PAGE_SIZE = 500;
+const EVENTS_PAGE_SIZE = 1000;
+
+interface BallotRow {
+  id: string;
+  title: string;
+  status: string;
+  head_hash: string | null;
+  bill_content_sha256: string | null;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function loadAllBallots(db: any, singleBallotId: string | null): Promise<{ data: BallotRow[] | null; error: unknown }> {
+  const all: BallotRow[] = [];
+  for (let offset = 0; ; offset += BALLOTS_PAGE_SIZE) {
+    let query = db
+      .from('civic_proposals')
+      .select('id, title, status, head_hash, bill_content_sha256')
+      .neq('status', 'draft')
+      .order('created_at', { ascending: true });
+
+    if (singleBallotId) {
+      query = query.eq('id', singleBallotId);
+    }
+
+    const canRange = !singleBallotId && typeof query?.range === 'function';
+    const { data, error } = canRange
+      ? await query.range(offset, offset + BALLOTS_PAGE_SIZE - 1)
+      : await query;
+
+    if (error) return { data: null, error };
+    const page = (data ?? []) as BallotRow[];
+    all.push(...page);
+    if (!canRange || page.length < BALLOTS_PAGE_SIZE) break;
+  }
+  return { data: all, error: null };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function loadAllVoteEventHashes(db: any, ballotId: string): Promise<{ data: Array<{ row_hash: string }> | null; error: unknown }> {
+  const all: Array<{ row_hash: string }> = [];
+  for (let offset = 0; ; offset += EVENTS_PAGE_SIZE) {
+    const query = db
+      .from('vote_events')
+      .select('row_hash')
+      .eq('ballot_id', ballotId)
+      .order('seq', { ascending: true });
+
+    const canRange = typeof query?.range === 'function';
+    const { data, error } = canRange
+      ? await query.range(offset, offset + EVENTS_PAGE_SIZE - 1)
+      : await query;
+
+    if (error) return { data: null, error };
+    const page = (data ?? []) as Array<{ row_hash: string }>;
+    all.push(...page);
+    if (!canRange || page.length < EVENTS_PAGE_SIZE) break;
+  }
+  return { data: all, error: null };
+}
 
 function isAuthorized(headerValue: string | null, secret: string): boolean {
   if (!headerValue) return false;
@@ -91,17 +151,7 @@ async function handle(req: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  let ballotQuery = db
-    .from('civic_proposals')
-    .select('id, title, status, head_hash, bill_content_sha256')
-    .neq('status', 'draft')
-    .order('created_at', { ascending: true });
-
-  if (singleBallotId) {
-    ballotQuery = ballotQuery.eq('id', singleBallotId);
-  }
-
-  const { data: ballots, error: ballotsError } = await ballotQuery;
+  const { data: ballots, error: ballotsError } = await loadAllBallots(db, singleBallotId);
   if (ballotsError) {
     console.error('anchor ballot query failed', {
       code: (ballotsError as { code?: string }).code,
@@ -110,11 +160,11 @@ async function handle(req: Request) {
   }
 
   const results: AnchorBallotResult[] = [];
-  let anchoredCount = 0;
+  let txSentCount = 0;
 
   for (const ballot of ballots ?? []) {
-    if (!dryRun && anchoredCount >= limit) break;
-    if (!dryRun && anchoredCount > 0 && Date.now() - startedAt > TX_TIME_BUDGET_MS) {
+    if (!dryRun && txSentCount >= limit) break;
+    if (!dryRun && txSentCount > 0 && Date.now() - startedAt > TX_TIME_BUDGET_MS) {
       results.push({ ballotId: ballot.id, status: 'skipped_time_budget' });
       break;
     }
@@ -183,11 +233,7 @@ async function handle(req: Request) {
       const [chainRes, talliesRes, eventsRes] = await Promise.all([
         db.rpc('verify_ballot_chain', { p_ballot_id: ballot.id }),
         db.rpc('verify_tallies', { p_ballot_id: ballot.id }),
-        db
-          .from('vote_events')
-          .select('row_hash')
-          .eq('ballot_id', ballot.id)
-          .order('seq', { ascending: true }),
+        loadAllVoteEventHashes(db, ballot.id),
       ]);
 
       if (
@@ -225,6 +271,22 @@ async function handle(req: Request) {
           ballotId: ballot.id,
           status: 'error',
           error: `RPC read failed: ${onChain.rpcError}`,
+        });
+        continue;
+      }
+
+      if (
+        onChain.anchor &&
+        onChain.anchor.headHash.toLowerCase() === headHash.toLowerCase() &&
+        onChain.anchor.tallyHash.toLowerCase() === tallyHash.toLowerCase() &&
+        onChain.anchor.merkleRoot.toLowerCase() === merkleRoot.toLowerCase() &&
+        onChain.anchor.voteCount === totalVotes
+      ) {
+        results.push({
+          ballotId: ballot.id,
+          status: 'skipped_unchanged',
+          epoch: onChain.latestEpoch,
+          voteCount: totalVotes,
         });
         continue;
       }
@@ -287,11 +349,11 @@ async function handle(req: Request) {
           blockNumber: receipt.blockNumber,
           error: 'On-chain tx succeeded, but DB receipt insert failed',
         });
-        anchoredCount += 1;
+        txSentCount += 1;
         continue;
       }
 
-      anchoredCount += 1;
+      txSentCount += 1;
       results.push({
         ballotId: ballot.id,
         status: 'anchored',
@@ -309,6 +371,7 @@ async function handle(req: Request) {
     }
   }
 
+  const anchored = results.filter((r) => r.status === 'anchored').length;
   const skipped = results.filter((r) => r.status.startsWith('skipped_')).length;
   const failed = results.filter((r) => r.status === 'error').length;
 
@@ -316,7 +379,7 @@ async function handle(req: Request) {
     contractAddress,
     chainId: VOTE_ANCHOR_CHAIN_ID,
     dryRun,
-    anchored: anchoredCount,
+    anchored,
     skipped,
     failed,
     results,

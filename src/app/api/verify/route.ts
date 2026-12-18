@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import {
   VOTE_ANCHOR_CHAIN_ID,
   VOTE_ANCHOR_EXPLORER_BASE,
+  computeTallyHash,
   readOnChainAnchor,
 } from '@/lib/voteAnchor';
 
@@ -25,16 +26,21 @@ interface AnchorReceipt {
 
 async function loadLatestAnchorReceipt(ballotId: string): Promise<AnchorReceipt | null> {
   try {
-    const query = supabase
+    const baseQuery = supabase
       .from('vote_anchors')
       .select('epoch, tx_hash, block_number, anchored_at')
       .eq('ballot_id', ballotId);
 
-    if (typeof query?.order !== 'function') {
+    if (typeof baseQuery?.eq !== 'function') {
       return null;
     }
 
-    const { data, error } = await query
+    const chainQuery = baseQuery.eq('chain_id', VOTE_ANCHOR_CHAIN_ID);
+    if (typeof chainQuery?.order !== 'function') {
+      return null;
+    }
+
+    const { data, error } = await chainQuery
       .order('epoch', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -139,6 +145,25 @@ export async function GET(req: NextRequest) {
       ? onChain.anchor.voteCount === totalVotes
       : null;
 
+    const currentTallyHash = computeTallyHash(ballotId, options);
+    const matchesCurrentTally = onChain.anchor
+      ? onChain.anchor.tallyHash.toLowerCase() === currentTallyHash.toLowerCase()
+      : null;
+
+    let ledgerComparison: 'matches' | 'new_activity_pending' | 'mismatch' | null = null;
+    if (onChain.anchor) {
+      if (matchesCurrentHead && matchesCurrentVoteCount && matchesCurrentTally) {
+        ledgerComparison = 'matches';
+      } else if (
+        totalVotes < onChain.anchor.voteCount ||
+        (matchesCurrentHead && (!matchesCurrentVoteCount || !matchesCurrentTally))
+      ) {
+        ledgerComparison = 'mismatch';
+      } else {
+        ledgerComparison = 'new_activity_pending';
+      }
+    }
+
     return NextResponse.json({
       ballot: {
         id: ballot.id,
@@ -170,6 +195,8 @@ export async function GET(req: NextRequest) {
         onChain: onChain.anchor,
         matchesCurrentHead,
         matchesCurrentVoteCount,
+        matchesCurrentTally,
+        ledgerComparison,
         latestReceipt,
         rpcError: onChain.rpcError,
         pqIntegrity:
