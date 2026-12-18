@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 
 const mockFrom = vi.fn();
 const mockRpc = vi.fn();
+const mockReadOnChainAnchor = vi.fn();
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
@@ -11,6 +12,14 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+vi.mock('@/lib/voteAnchor', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/voteAnchor')>('@/lib/voteAnchor');
+  return {
+    ...actual,
+    readOnChainAnchor: (...args: unknown[]) => mockReadOnChainAnchor(...args),
+  };
+});
+
 import { GET } from './route';
 
 const VALID_UUID = '11111111-2222-3333-4444-555555555555';
@@ -18,6 +27,14 @@ const VALID_UUID = '11111111-2222-3333-4444-555555555555';
 describe('GET /api/verify', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockReadOnChainAnchor.mockResolvedValue({
+      configured: false,
+      contractAddress: null,
+      ballotIdBytes32: `0x${'00'.repeat(32)}`,
+      latestEpoch: 0,
+      anchor: null,
+      rpcError: null,
+    });
   });
 
   it('returns 400 when ballotId is missing or not a valid UUID', async () => {
@@ -170,5 +187,147 @@ describe('GET /api/verify', () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error).toBe('Failed to load ballot tallies');
+  });
+
+  it('wires live on-chain epoch read and vote_anchors receipt into anchor payload', async () => {
+    const headHex = `0x${'ab'.repeat(32)}`;
+    const txHash = `0x${'cd'.repeat(32)}`;
+    const contractAddr = '0x6aC26Fe5F1e5802203431366E0F9F8e39026e703';
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            eq: () => ({
+              neq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: VALID_UUID,
+                    title: 'Anchored Ballot',
+                    category: 'civic',
+                    status: 'active',
+                    head_hash: `\\x${'ab'.repeat(32)}`,
+                    created_at: '2026-12-01T00:00:00Z',
+                    closes_at: null,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'vote_anchors') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({
+                    data: {
+                      epoch: 2,
+                      tx_hash: txHash,
+                      block_number: 8400123,
+                      anchored_at: '2026-12-18T10:00:00.000Z',
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: async () => ({
+            data: [{ id: 'opt-1', option_key: 'for', option_text: 'For', vote_count: 17 }],
+            error: null,
+          }),
+        }),
+      };
+    });
+
+    mockRpc.mockResolvedValue({ data: true, error: null });
+    mockReadOnChainAnchor.mockResolvedValue({
+      configured: true,
+      contractAddress: contractAddr,
+      ballotIdBytes32: `0x${'11'.repeat(32)}`,
+      latestEpoch: 2,
+      anchor: {
+        epoch: 2,
+        billContentHash: `0x${'00'.repeat(32)}`,
+        headHash: headHex,
+        tallyHash: `0x${'22'.repeat(32)}`,
+        merkleRoot: `0x${'33'.repeat(32)}`,
+        voteCount: 17,
+        anchoredAt: 1797588000,
+        anchoredAtIso: '2026-12-18T10:00:00.000Z',
+      },
+      rpcError: null,
+    });
+
+    const res = await GET(new NextRequest(`http://localhost/api/verify?ballotId=${VALID_UUID}`));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.anchor.status).toBe('anchored');
+    expect(body.anchor.latestEpoch).toBe(2);
+    expect(body.anchor.matchesCurrentHead).toBe(true);
+    expect(body.anchor.matchesCurrentVoteCount).toBe(true);
+    expect(body.anchor.onChain.headHash).toBe(headHex);
+    expect(body.anchor.latestReceipt).toMatchObject({
+      epoch: 2,
+      txHash,
+      blockNumber: 8400123,
+    });
+  });
+
+  it('degrades gracefully when on-chain RPC fails', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            eq: () => ({
+              neq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: VALID_UUID,
+                    title: 'RPC Fail Ballot',
+                    category: 'civic',
+                    status: 'active',
+                    head_hash: null,
+                    created_at: '2026-12-01T00:00:00Z',
+                    closes_at: null,
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: async () => ({ data: [], error: null }),
+        }),
+      };
+    });
+
+    mockRpc.mockResolvedValue({ data: true, error: null });
+    mockReadOnChainAnchor.mockResolvedValue({
+      configured: true,
+      contractAddress: '0x6aC26Fe5F1e5802203431366E0F9F8e39026e703',
+      ballotIdBytes32: `0x${'11'.repeat(32)}`,
+      latestEpoch: 0,
+      anchor: null,
+      rpcError: 'ETIMEDOUT',
+    });
+
+    const res = await GET(new NextRequest(`http://localhost/api/verify?ballotId=${VALID_UUID}`));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.verification.chainValid).toBe(true);
+    expect(body.anchor.status).toBe('rpc_error');
+    expect(body.anchor.rpcError).toBe('ETIMEDOUT');
   });
 });

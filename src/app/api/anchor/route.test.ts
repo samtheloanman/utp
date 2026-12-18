@@ -1,0 +1,288 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const mockFrom = vi.fn();
+const mockRpc = vi.fn();
+const mockReadOnChainAnchor = vi.fn();
+const mockWriteOnChainAnchor = vi.fn();
+
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({
+    from: (...args: unknown[]) => mockFrom(...args),
+    rpc: (...args: unknown[]) => mockRpc(...args),
+  }),
+}));
+
+vi.mock('@/lib/voteAnchor', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/voteAnchor')>('@/lib/voteAnchor');
+  return {
+    ...actual,
+    readOnChainAnchor: (...args: unknown[]) => mockReadOnChainAnchor(...args),
+    writeOnChainAnchor: (...args: unknown[]) => mockWriteOnChainAnchor(...args),
+  };
+});
+
+import { GET, POST } from './route';
+
+const BALLOT_ID = '11111111-2222-3333-4444-555555555555';
+const CONTRACT_ADDR = '0x6aC26Fe5F1e5802203431366E0F9F8e39026e703';
+const HEAD_HEX = `0x${'ab'.repeat(32)}`;
+const TX_HASH = `0x${'12'.repeat(32)}`;
+
+describe('GET/POST /api/anchor', () => {
+  const savedEnv = { ...process.env };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.CRON_SECRET = 'test-cron-secret';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-key';
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_VOTE_ANCHOR_ADDRESS = CONTRACT_ADDR;
+    process.env.VOTE_ANCHOR_PRIVATE_KEY = `0x${'11'.repeat(32)}`;
+  });
+
+  afterEach(() => {
+    process.env = { ...savedEnv };
+  });
+
+  it('returns 503 when required env vars are missing', async () => {
+    delete process.env.VOTE_ANCHOR_PRIVATE_KEY;
+    const res = await GET(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(503);
+  });
+
+  it('returns 401 when Authorization header is missing or wrong', async () => {
+    const res1 = await GET(new Request('http://localhost/api/anchor'));
+    expect(res1.status).toBe(401);
+
+    const res2 = await POST(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer wrong-secret' },
+      }),
+    );
+    expect(res2.status).toBe(401);
+  });
+
+  it('returns 400 for invalid ballotId query param', async () => {
+    const res = await GET(
+      new Request('http://localhost/api/anchor?ballotId=not-a-uuid', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('skips ballots with zero votes', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            neq: () => ({
+              order: async () => ({
+                data: [{ id: BALLOT_ID, title: 'Zero Ballot', status: 'active', head_hash: null, bill_content_sha256: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'civic_proposal_options') {
+        return {
+          select: () => ({
+            eq: async () => ({
+              data: [{ option_key: 'for', vote_count: 0 }],
+              error: null,
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const res = await GET(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.anchored).toBe(0);
+    expect(body.skipped).toBe(1);
+    expect(body.results[0].status).toBe('skipped_no_votes');
+    expect(mockWriteOnChainAnchor).not.toHaveBeenCalled();
+  });
+
+  it('refuses to anchor a ballot whose off-chain integrity verification fails', async () => {
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            neq: () => ({
+              order: async () => ({
+                data: [{ id: BALLOT_ID, title: 'Tampered', status: 'active', head_hash: HEAD_HEX, bill_content_sha256: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'civic_proposal_options') {
+        return {
+          select: () => ({
+            eq: async () => ({
+              data: [{ option_key: 'for', vote_count: 5 }],
+              error: null,
+            }),
+          }),
+        };
+      }
+      if (table === 'vote_events') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({ data: [{ row_hash: HEAD_HEX }], error: null }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    mockRpc.mockImplementation(async (fn: string) => {
+      if (fn === 'verify_ballot_chain') return { data: false, error: null };
+      return { data: true, error: null };
+    });
+
+    const res = await POST(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.anchored).toBe(0);
+    expect(body.results[0].status).toBe('skipped_integrity_failed');
+    expect(mockWriteOnChainAnchor).not.toHaveBeenCalled();
+  });
+
+  it('anchors a verified ballot on-chain and inserts receipt into vote_anchors', async () => {
+    const mockInsert = vi.fn().mockResolvedValue({ error: null });
+
+    mockFrom.mockImplementation((table: string) => {
+      if (table === 'civic_proposals') {
+        return {
+          select: () => ({
+            neq: () => ({
+              order: async () => ({
+                data: [{ id: BALLOT_ID, title: 'Active Ballot', status: 'active', head_hash: `\\x${'ab'.repeat(32)}`, bill_content_sha256: null }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'civic_proposal_options') {
+        return {
+          select: () => ({
+            eq: async () => ({
+              data: [
+                { option_key: 'for', vote_count: 7 },
+                { option_key: 'against', vote_count: 3 },
+              ],
+              error: null,
+            }),
+          }),
+        };
+      }
+      if (table === 'vote_events') {
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({
+                data: [{ row_hash: `\\x${'ab'.repeat(32)}` }],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({
+                limit: () => ({
+                  maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+            }),
+          }),
+        }),
+        insert: (...args: unknown[]) => mockInsert(...args),
+      };
+    });
+
+    mockRpc.mockResolvedValue({ data: true, error: null });
+    mockReadOnChainAnchor.mockResolvedValue({
+      configured: true,
+      contractAddress: CONTRACT_ADDR,
+      ballotIdBytes32: `0x${'33'.repeat(32)}`,
+      latestEpoch: 0,
+      anchor: null,
+      rpcError: null,
+    });
+    mockWriteOnChainAnchor.mockResolvedValue({
+      txHash: TX_HASH,
+      blockNumber: 8400001,
+      anchoredAtIso: '2026-12-18T10:00:00.000Z',
+    });
+
+    const res = await POST(
+      new Request('http://localhost/api/anchor', {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.anchored).toBe(1);
+    expect(body.failed).toBe(0);
+    expect(body.results[0]).toMatchObject({
+      ballotId: BALLOT_ID,
+      status: 'anchored',
+      epoch: 1,
+      txHash: TX_HASH,
+      blockNumber: 8400001,
+      voteCount: 10,
+      headHash: HEAD_HEX,
+    });
+    expect(mockWriteOnChainAnchor).toHaveBeenCalledTimes(1);
+    expect(mockInsert).toHaveBeenCalledTimes(1);
+  });
+});
