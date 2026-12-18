@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { clampDateToToday } from './http';
 import type { CivicBill, SourceResult } from './types';
 import type { LegistarJurisdiction } from './legistar';
 
@@ -14,7 +15,7 @@ export interface IngestTarget {
   };
 }
 
-export type IngestOutcome = { ok: true; stored: number } | { ok: false; error: string };
+export type IngestOutcome = { ok: true; stored: number; actionsStored?: number } | { ok: false; error: string };
 
 const TITLE_MAX = 200;
 
@@ -38,6 +39,46 @@ export function legistarTarget(j: LegistarJurisdiction): IngestTarget {
   };
 }
 
+export function congressTarget(): IngestTarget {
+  return {
+    sourceSlug: 'congress-gov',
+    jurisdiction: {
+      code: 'US',
+      name: 'United States',
+      type: 'federal',
+      level: 'federal',
+      country: 'US',
+      ocdId: 'ocd-division/country:us',
+    },
+  };
+}
+
+export function openStatesCaTarget(): IngestTarget {
+  return {
+    sourceSlug: 'openstates-ca',
+    jurisdiction: {
+      code: 'US-CA',
+      name: 'California',
+      type: 'state',
+      level: 'state',
+      country: 'US',
+      ocdId: 'ocd-division/country:us/state:ca',
+    },
+  };
+}
+
+/** Marks a known frozen/archived source stale in data_sources without mutating bill UUIDs. */
+export async function markSourceStale(db: SupabaseClient, slug: string, reason: string): Promise<void> {
+  await db
+    .from('data_sources')
+    .update({
+      adapter_status: 'stale',
+      last_attempt_at: new Date().toISOString(),
+      last_error: reason,
+    })
+    .eq('slug', slug);
+}
+
 /** Marks the source stale and logs a failure event, so a failed run stays visible. */
 async function recordFailure(db: SupabaseClient, slug: string, error: string): Promise<void> {
   const upd = await db
@@ -51,9 +92,10 @@ async function recordFailure(db: SupabaseClient, slug: string, error: string): P
 
 /**
  * Stores one adapter result: jurisdiction, data source, bills, then one
- * version row per new record hash. Bills are written only from a live result,
- * so a failed fetch never overwrites stored records. The source is marked live
- * only after everything is stored; any failure is recorded instead.
+ * version row per new record hash, then deduplicated bill_actions rows.
+ * Bills are written only from a live result, so a failed fetch never overwrites
+ * stored records. The source is marked live only after everything is stored;
+ * any failure is recorded instead.
  * The source title is never stored as an official summary.
  * Needs a client that may write these tables (service role).
  */
@@ -71,6 +113,7 @@ export async function ingestBills(
     return { ok: false, error: `source ${result.status}` };
   }
   const j = target.jurisdiction;
+  const refNow = result.fetchedAt ? new Date(result.fetchedAt) : new Date();
 
   const jur = await db
     .from('jurisdictions')
@@ -99,22 +142,34 @@ export async function ingestBills(
     .single();
   if (src.error || !src.data) return fail('data source upsert failed');
 
+  let actionsStored = 0;
+
   if (result.items.length > 0) {
-    const rows = result.items.map((b) => ({
-      source_id: src.data.id,
-      jurisdiction_id: jur.data.id,
-      external_id: b.externalId,
-      bill_number: b.number || b.externalId,
-      title: shortTitle(b.title),
-      source_title: shortTitle(b.title) === b.title.trim() ? null : b.title.trim(),
-      status: b.status,
-      introduced_date: b.introducedDate,
-      source_url: b.sourceUrl,
-      updated_at: result.fetchedAt,
-    }));
+    const rows = result.items.map((b) => {
+      const clampedIntro = clampDateToToday(b.introducedDate, refNow);
+      const clampedLastAction = clampDateToToday(b.lastActionDate ?? b.passedDate ?? null, refNow);
+      return {
+        source_id: src.data.id,
+        jurisdiction_id: jur.data.id,
+        external_id: b.externalId,
+        bill_number: b.number || b.externalId,
+        title: shortTitle(b.title),
+        source_title: shortTitle(b.title) === b.title.trim() ? null : b.title.trim(),
+        status: b.status,
+        introduced_date: clampedIntro,
+        ...(clampedLastAction ? { last_action_date: clampedLastAction } : {}),
+        ...(b.lastActionText ? { last_action_text: b.lastActionText } : {}),
+        ...(b.chamber ? { chamber: b.chamber } : {}),
+        source_url: b.sourceUrl,
+        updated_at: result.fetchedAt,
+      };
+    });
     const up = await db.from('bills').upsert(rows, { onConflict: 'source_id,external_id' }).select('id,external_id');
     if (up.error || !up.data) return fail('bill upsert failed');
 
+    const billIdByExternal = new Map(
+      (up.data as Array<{ id: string; external_id: string }>).map((b) => [b.external_id, b.id]),
+    );
     const hashes = new Map(result.items.map((b) => [b.externalId, b.recordHash]));
     const versions = (up.data as Array<{ id: string; external_id: string }>).map((b) => ({
       bill_id: b.id,
@@ -123,11 +178,63 @@ export async function ingestBills(
     }));
     const ver = await db.from('bill_versions').upsert(versions, { onConflict: 'bill_id,record_hash', ignoreDuplicates: true });
     if (ver.error) return fail('bill version upsert failed');
+
+    // Persist deduplicated legislative actions into existing public.bill_actions.
+    const candidateActions: Array<{
+      bill_id: string;
+      action_date: string;
+      action_text: string;
+      action_type: string | null;
+      chamber: string | null;
+    }> = [];
+    const seenInBatch = new Set<string>();
+    for (const item of result.items) {
+      const billId = billIdByExternal.get(item.externalId);
+      if (!billId || !item.actions?.length) continue;
+      for (const a of item.actions) {
+        if (!a.actionDate || !a.actionText?.trim()) continue;
+        const text = a.actionText.trim();
+        const key = `${billId}|${a.actionDate}|${text}`;
+        if (seenInBatch.has(key)) continue;
+        seenInBatch.add(key);
+        candidateActions.push({
+          bill_id: billId,
+          action_date: a.actionDate,
+          action_text: text,
+          action_type: a.actionType ?? null,
+          chamber: a.chamber ?? null,
+        });
+      }
+    }
+
+    if (candidateActions.length > 0) {
+      const billIds = [...new Set(candidateActions.map((a) => a.bill_id))];
+      const existingKeys = new Set<string>();
+      const actionsTable = db.from('bill_actions');
+      if (typeof actionsTable.select === 'function') {
+        const existing = await actionsTable
+          .select('bill_id,action_date,action_text')
+          .in('bill_id', billIds);
+        if (!existing.error && Array.isArray(existing.data)) {
+          for (const row of existing.data as Array<{ bill_id: string; action_date: string; action_text: string }>) {
+            existingKeys.add(`${row.bill_id}|${row.action_date}|${row.action_text}`);
+          }
+        }
+      }
+      const toInsert = candidateActions.filter(
+        (a) => !existingKeys.has(`${a.bill_id}|${a.action_date}|${a.action_text}`),
+      );
+      if (toInsert.length > 0) {
+        const ins = await db.from('bill_actions').insert(toInsert);
+        if (ins.error) return fail('bill actions insert failed');
+        actionsStored = toInsert.length;
+      }
+    }
   }
 
   await db
     .from('data_sources')
     .update({ adapter_status: 'live', last_successful_fetch: result.fetchedAt, last_error: null })
     .eq('id', src.data.id);
-  return { ok: true, stored: result.items.length };
+  return actionsStored > 0 ? { ok: true, stored: result.items.length, actionsStored } : { ok: true, stored: result.items.length };
 }

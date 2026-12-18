@@ -1,6 +1,9 @@
 import { recordHash } from './hash';
-import { withTimeout } from './http';
-import type { CivicBill, SourceAdapter, SourceResult } from './types';
+import { civicHeaders, clampDateToToday, withTimeout } from './http';
+import { FROZEN_LEGISTAR_CLIENTS, isFrozenLegistarClient } from './freshness';
+import type { CivicBill, CivicBillAction, SourceAdapter, SourceResult } from './types';
+
+export { FROZEN_LEGISTAR_CLIENTS, isFrozenLegistarClient };
 
 export interface LegistarJurisdiction {
   /** Legistar Web API client slug (webapi.legistar.com/v1/{client}). */
@@ -47,6 +50,18 @@ export const LEGISTAR_JURISDICTIONS: readonly LegistarJurisdiction[] = [
   { client: 'kansascity', name: 'Kansas City', ocdId: 'ocd-division/country:us/state:mo/place:kansas_city' },
 ];
 
+/**
+ * Procedural / ceremonial MatterTypeName patterns that make up 35-60% of
+ * Legistar feeds without representing substantive legislation.
+ */
+const BOILERPLATE_MATTER_TYPE_RE =
+  /\b(communication|minutes|proclamation|ceremonial|presentation|public comment|informational|report|appointment|petition|notice|claim|commendation|adjournment|agenda|consent|briefing|discussion|recognition|tribute|certificate|condolence|memorial|greeting)\b/i;
+
+export function isSubstantiveMatterType(matterType: string | null | undefined): boolean {
+  if (!matterType || !matterType.trim()) return true;
+  return !BOILERPLATE_MATTER_TYPE_RE.test(matterType);
+}
+
 interface Deps {
   fetch?: typeof fetch;
   now?: () => Date;
@@ -54,23 +69,95 @@ interface Deps {
 }
 
 const MAX_PAGE = 50;
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const day = (v: unknown): string | null => str(v).slice(0, 10) || null;
 
-function toBill(j: LegistarJurisdiction, m: Record<string, unknown>): CivicBill {
+function validDay(v: unknown): string | null {
+  const d = day(v);
+  if (!d || !ISO_DAY_RE.test(d)) return null;
+  if (Number.isNaN(Date.parse(`${d}T00:00:00Z`))) return null;
+  if (d < '1900-01-01' || d > '2100-01-01') return null;
+  return d;
+}
+
+function buildLegistarActions(
+  m: Record<string, unknown>,
+  introducedDate: string | null,
+  passedDate: string | null,
+  lastActionDate: string | null,
+  status: string,
+  matterType: string | null,
+  chamber: string | null,
+  currentNow: Date,
+): CivicBillAction[] {
+  const actions: CivicBillAction[] = [];
+  const seen = new Set<string>();
+  const add = (actionDate: string | null, actionText: string, actionType: string) => {
+    if (!actionDate || !actionText.trim()) return;
+    const key = `${actionDate}|${actionText.trim()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    actions.push({ actionDate, actionText: actionText.trim(), actionType, chamber });
+  };
+
+  if (introducedDate) {
+    add(introducedDate, matterType ? `${matterType} introduced` : 'Introduced', 'introduction');
+  }
+  const agendaDay = validDay(m.MatterAgendaDate);
+  if (agendaDay) {
+    const todayIso = currentNow.toISOString().slice(0, 10);
+    const isFuture = agendaDay > todayIso;
+    add(
+      agendaDay,
+      isFuture ? `Scheduled on agenda (${status})` : `Agenda item (${status})`,
+      isFuture ? 'scheduled' : 'agenda',
+    );
+  }
+  if (passedDate) {
+    add(passedDate, matterType ? `${matterType} passed` : 'Passed', 'passage');
+  } else if (lastActionDate && status && status !== 'Unknown') {
+    add(lastActionDate, status, 'status');
+  }
+  return actions;
+}
+
+function toBill(j: LegistarJurisdiction, m: Record<string, unknown>, currentNow: Date): CivicBill {
   const id = String(m.MatterId ?? '');
   const externalId = `legistar-${j.client}-${id}`;
   const status = str(m.MatterStatusName) || 'Unknown';
   const title = str(m.MatterTitle) || str(m.MatterName) || 'Untitled';
+  const matterType = str(m.MatterTypeName).trim() || null;
+  const chamber = str(m.MatterBodyName).trim() || null;
+  const introducedDate = clampDateToToday(day(m.MatterIntroDate), currentNow);
+  const passedDate = clampDateToToday(day(m.MatterPassedDate), currentNow);
+  const lastActionDate = passedDate ?? clampDateToToday(day(m.MatterLastModifiedUtc), currentNow) ?? introducedDate;
+  const lastActionText = passedDate ? `Passed (${status})` : status !== 'Unknown' ? status : null;
+  const actions = buildLegistarActions(
+    m,
+    introducedDate,
+    passedDate,
+    lastActionDate,
+    status,
+    matterType,
+    chamber,
+    currentNow,
+  );
   return {
     externalId,
     jurisdictionCode: j.ocdId,
     number: str(m.MatterFile) || id,
     title,
     status,
-    introducedDate: day(m.MatterIntroDate),
+    introducedDate,
     sourceUrl: `https://${j.client}.legistar.com/LegislationDetail.aspx?ID=${id}&GUID=${str(m.MatterGuid)}`,
     recordHash: recordHash({ externalId, updateDate: str(m.MatterLastModifiedUtc), latestActionText: status, title }),
+    matterType,
+    passedDate,
+    lastActionDate,
+    lastActionText,
+    chamber,
+    actions,
   };
 }
 
@@ -88,12 +175,18 @@ export function legistarAdapter(j: LegistarJurisdiction, d: Deps = {}): SourceAd
       const top = Math.min(Math.max(limit, 1), MAX_PAGE);
       const url = `https://webapi.legistar.com/v1/${j.client}/matters?$top=${top}&$orderby=MatterLastModifiedUtc%20desc`;
       try {
-        const res = await doFetch(url, { signal: withTimeout(signal, d.timeoutMs) });
+        const res = await doFetch(url, {
+          signal: withTimeout(signal, d.timeoutMs),
+          headers: civicHeaders(),
+        });
         if (!res.ok) return fail(`Legistar HTTP ${res.status}`);
         const data: unknown = await res.json();
         if (!Array.isArray(data)) return fail('Legistar response is not an array');
-        const items = data.map((m) => toBill(j, m as Record<string, unknown>));
-        return { status: 'live', items, fetchedAt: now().toISOString(), source };
+        const currentNow = now();
+        const items = data
+          .filter((m) => isSubstantiveMatterType(str((m as Record<string, unknown>).MatterTypeName)))
+          .map((m) => toBill(j, m as Record<string, unknown>, currentNow));
+        return { status: 'live', items, fetchedAt: currentNow.toISOString(), source };
       } catch (e) {
         return fail(e instanceof Error ? e.message : 'fetch failed');
       }

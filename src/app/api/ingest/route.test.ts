@@ -1,16 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { fetchBills, ingestBills, createClient } = vi.hoisted(() => ({
-  fetchBills: vi.fn(), ingestBills: vi.fn(), createClient: vi.fn(() => ({})),
+const { fetchBills, ingestBills, markSourceStale, createClient } = vi.hoisted(() => ({
+  fetchBills: vi.fn(),
+  ingestBills: vi.fn(),
+  markSourceStale: vi.fn(),
+  createClient: vi.fn(() => ({})),
 }));
 vi.mock('@/lib/civic/legistar', () => ({
   LEGISTAR_JURISDICTIONS: [
-    { client: 'sfgov', name: 'San Francisco', ocdId: 'ocd-division/country:us/state:ca/place:san_francisco' },
+    { client: 'seattle', name: 'Seattle', ocdId: 'ocd-division/country:us/state:wa/place:seattle' },
     { client: 'lacounty', name: 'Los Angeles County', ocdId: 'ocd-division/country:us/state:ca/county:los_angeles' },
+    { client: 'sfgov', name: 'San Francisco', ocdId: 'ocd-division/country:us/state:ca/place:san_francisco' },
   ],
   legistarAdapter: () => ({ fetchBills }),
 }));
-vi.mock('@/lib/civic/ingest', () => ({ ingestBills, legistarTarget: (j: { client: string }) => ({ sourceSlug: j.client }) }));
+vi.mock('@/lib/civic/ingest', () => ({
+  ingestBills,
+  markSourceStale,
+  legistarTarget: (j: { client: string }) => ({ sourceSlug: `legistar-${j.client}` }),
+  congressTarget: () => ({ sourceSlug: 'congress-gov' }),
+  openStatesCaTarget: () => ({ sourceSlug: 'openstates-ca' }),
+}));
 vi.mock('@supabase/supabase-js', () => ({ createClient }));
 
 import { GET, POST } from './route';
@@ -23,6 +33,7 @@ describe('/api/ingest', () => {
     vi.unstubAllEnvs();
     fetchBills.mockReset().mockResolvedValue({ status: 'live', items: [] });
     ingestBills.mockReset().mockResolvedValue({ ok: true, stored: 3 });
+    markSourceStale.mockReset().mockResolvedValue(undefined);
     createClient.mockClear();
     vi.stubEnv('CRON_SECRET', 's3');
     vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'svc');
@@ -40,12 +51,14 @@ describe('/api/ingest', () => {
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it('ingests every place and totals what was stored', async () => {
+  it('ingests active places, marks frozen endpoints stale, and totals what was stored', async () => {
     const res = await GET(req('Bearer s3'));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.stored).toBe(6);
-    expect(body.results.map((r: { place: string }) => r.place)).toEqual(['sfgov', 'lacounty']);
+    expect(body.results.map((r: { place: string }) => r.place)).toEqual(['seattle', 'lacounty', 'sfgov']);
+    expect(body.results[2]).toEqual({ place: 'sfgov', ok: false, error: 'stale/archived endpoint' });
+    expect(markSourceStale).toHaveBeenCalledWith(expect.anything(), 'legistar-sfgov', expect.stringMatching(/Frozen/i));
   });
 
   it('limits to one place and counts failures as zero', async () => {

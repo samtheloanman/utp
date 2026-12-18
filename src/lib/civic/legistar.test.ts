@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { legistarAdapter, LEGISTAR_JURISDICTIONS } from './legistar';
+import {
+  FROZEN_LEGISTAR_CLIENTS,
+  isFrozenLegistarClient,
+  isSubstantiveMatterType,
+  legistarAdapter,
+  LEGISTAR_JURISDICTIONS,
+} from './legistar';
+import { CIVIC_USER_AGENT } from './http';
 
 const NOW = new Date('2026-11-17T12:00:00.000Z');
 const SF = LEGISTAR_JURISDICTIONS.find((j) => j.client === 'sfgov')!;
@@ -55,5 +62,53 @@ describe('legistarAdapter', () => {
     const clients = LEGISTAR_JURISDICTIONS.map((j) => j.client);
     expect(new Set(clients).size).toBe(clients.length);
     for (const j of LEGISTAR_JURISDICTIONS) expect(j.ocdId).toMatch(/^ocd-division\/country:us\/state:[a-z]{2}\/(place|county):[a-z_]+$/);
+  });
+
+  it('sends User-Agent header on Legistar requests', async () => {
+    const f = ok([]);
+    await mk(f).fetchBills({ limit: 5 });
+    const init = (f as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0][1];
+    expect((init.headers as Record<string, string>)['User-Agent']).toBe(CIVIC_USER_AGENT);
+  });
+
+  it('strips procedural boilerplate MatterTypeName while keeping substantive bills', async () => {
+    expect(isSubstantiveMatterType('Ordinance')).toBe(true);
+    expect(isSubstantiveMatterType('Resolution')).toBe(true);
+    expect(isSubstantiveMatterType('Communication')).toBe(false);
+    expect(isSubstantiveMatterType('Ceremonial Proclamation')).toBe(false);
+    expect(isSubstantiveMatterType('Minutes')).toBe(false);
+
+    const r = await mk(
+      ok([
+        { ...row(1), MatterTypeName: 'Ordinance', MatterPassedDate: '2026-11-10T00:00:00' },
+        { ...row(2), MatterTypeName: 'Communication' },
+        { ...row(3), MatterTypeName: 'Proclamation' },
+      ]),
+    ).fetchBills({ limit: 10 });
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0].matterType).toBe('Ordinance');
+    expect(r.items[0].passedDate).toBe('2026-11-10');
+    expect(r.items[0].actions?.some((a) => a.actionType === 'passage')).toBe(true);
+  });
+
+  it('clamps dirty future MatterIntroDate (2027-2030) to null and keeps scheduled agenda actions', async () => {
+    const r = await mk(
+      ok([
+        {
+          ...row(9),
+          MatterIntroDate: '2029-03-01T00:00:00',
+          MatterAgendaDate: '2026-11-25T00:00:00',
+          MatterTypeName: 'Ordinance',
+        },
+      ]),
+    ).fetchBills({ limit: 5 });
+    expect(r.items[0].introducedDate).toBeNull();
+    expect(r.items[0].actions?.some((a) => a.actionType === 'scheduled' && a.actionDate === '2026-11-25')).toBe(true);
+  });
+
+  it('marks exactly the 6 frozen Legistar endpoints as stale', () => {
+    const stale = LEGISTAR_JURISDICTIONS.filter((j) => isFrozenLegistarClient(j.client)).map((j) => j.client);
+    expect(new Set(stale)).toEqual(FROZEN_LEGISTAR_CLIENTS);
+    expect(stale).toHaveLength(6);
   });
 });
