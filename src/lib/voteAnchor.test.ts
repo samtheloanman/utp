@@ -6,10 +6,16 @@ import {
   computeTallyHash,
   normalizeBytes32,
   readOnChainAnchor,
+  readOnChainReceipt,
   resolveVoteAnchorAddress,
+  writeOnChainAnchor,
 } from './voteAnchor';
 
 const mockReadContract = vi.fn();
+const mockWriteContract = vi.fn();
+const mockWaitForTransactionReceipt = vi.fn();
+const mockGetTransactionReceipt = vi.fn();
+const mockGetBlock = vi.fn();
 
 vi.mock('viem', async () => {
   const actual = await vi.importActual<typeof import('viem')>('viem');
@@ -17,6 +23,12 @@ vi.mock('viem', async () => {
     ...actual,
     createPublicClient: () => ({
       readContract: (...args: unknown[]) => mockReadContract(...args),
+      waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args),
+      getTransactionReceipt: (...args: unknown[]) => mockGetTransactionReceipt(...args),
+      getBlock: (...args: unknown[]) => mockGetBlock(...args),
+    }),
+    createWalletClient: () => ({
+      writeContract: (...args: unknown[]) => mockWriteContract(...args),
     }),
   };
 });
@@ -126,5 +138,58 @@ describe('voteAnchor library', () => {
     expect(res.configured).toBe(true);
     expect(res.anchor).toBeNull();
     expect(res.rpcError).toContain('RPC timeout');
+  });
+
+  it('preserves txHash with blockNumber=null when waitForTransactionReceipt times out', async () => {
+    const txHash = `0x${'99'.repeat(32)}` as const;
+    mockWriteContract.mockResolvedValueOnce(txHash);
+    const timeoutErr = new Error('Timed out while waiting for transaction receipt');
+    timeoutErr.name = 'WaitForTransactionReceiptTimeoutError';
+    mockWaitForTransactionReceipt.mockRejectedValueOnce(timeoutErr);
+
+    const res = await writeOnChainAnchor({
+      contractAddress: SAMPLE_ADDR,
+      privateKey: `0x${'11'.repeat(32)}`,
+      ballotIdBytes32: HASH_A,
+      epoch: 1,
+      billContentHash: ZERO_BYTES32,
+      headHash: HASH_A,
+      tallyHash: HASH_B,
+      merkleRoot: HASH_C,
+      voteCount: 1,
+    });
+
+    expect(res.txHash).toBe(txHash);
+    expect(res.blockNumber).toBeNull();
+    expect(res.confirmed).toBe(false);
+  });
+
+  it('reads confirmed, reverted, and pending on-chain receipts', async () => {
+    const txHash = `0x${'88'.repeat(32)}` as const;
+
+    mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'success', blockNumber: BigInt(8414038) });
+    mockGetBlock.mockResolvedValueOnce({ timestamp: BigInt(1797576390) });
+    const confirmed = await readOnChainReceipt(txHash);
+    expect(confirmed).toEqual({
+      status: 'confirmed',
+      blockNumber: 8414038,
+      anchoredAtIso: new Date(1797576390 * 1000).toISOString(),
+    });
+
+    mockGetTransactionReceipt.mockResolvedValueOnce({ status: 'reverted', blockNumber: BigInt(8414039) });
+    const reverted = await readOnChainReceipt(txHash);
+    expect(reverted).toEqual({
+      status: 'reverted',
+      blockNumber: 8414039,
+      anchoredAtIso: null,
+    });
+
+    mockGetTransactionReceipt.mockRejectedValueOnce(new Error('TransactionReceiptNotFoundError'));
+    const pending = await readOnChainReceipt(txHash);
+    expect(pending).toEqual({
+      status: 'pending',
+      blockNumber: null,
+      anchoredAtIso: null,
+    });
   });
 });
