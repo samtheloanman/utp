@@ -181,7 +181,8 @@
 }
 
 .badgePass,
-.badgeFail {
+.badgeFail,
+.badgeWarn {
   display: inline-flex;
   align-self: flex-start;
   padding: 0.25rem 0.65rem;
@@ -199,6 +200,11 @@
 .badgeFail {
   background: #fee2e2;
   color: #991b1b;
+}
+
+.badgeWarn {
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .metricValue {
@@ -248,4 +254,33 @@
   font-size: 0.88rem;
   line-height: 1.5;
   color: var(--text-secondary, #3d5a60);
+  word-break: break-word;
+}
+
+.anchorHeaderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.anchorHeaderRow .subHeading {
+  margin: 0;
+}
+
+.anchorHashes {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(14, 124, 123, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.explorerLink {
+  color: var(--accent-teal, #0e7c7b);
+  text-decoration: underline;
+  font-weight: 600;
 }

@@ -35,8 +35,34 @@ interface VerifyResponse {
   anchor: {
     contractName: string;
     network: string;
+    chainId?: number;
     contractAddress: string | null;
-    status: 'configured' | 'pending_deployment';
+    contractExplorerUrl?: string | null;
+    ballotIdBytes32?: string;
+    status: 'anchored' | 'not_yet_anchored' | 'rpc_error' | 'pending_deployment';
+    latestEpoch?: number;
+    onChain?: {
+      epoch: number;
+      billContentHash: string;
+      headHash: string;
+      tallyHash: string;
+      merkleRoot: string;
+      voteCount: number;
+      anchoredAt: number;
+      anchoredAtIso: string;
+    } | null;
+    matchesCurrentHead?: boolean | null;
+    matchesCurrentVoteCount?: boolean | null;
+    matchesCurrentTally?: boolean | null;
+    ledgerComparison?: 'matches' | 'new_activity_pending' | 'mismatch' | null;
+    latestReceipt?: {
+      epoch: number;
+      txHash: string;
+      blockNumber: number | null;
+      anchoredAt: string;
+      explorerUrl: string;
+    } | null;
+    rpcError?: string | null;
     pqIntegrity: string;
   };
 }
@@ -222,16 +248,115 @@ export function VerifyClient() {
           )}
 
           <div className={styles.anchorBlock}>
-            <h3 className={styles.subHeading}>Post-Quantum &amp; On-Chain Anchor Status</h3>
+            <div className={styles.anchorHeaderRow}>
+              <h3 className={styles.subHeading}>Post-Quantum &amp; On-Chain Anchor Status</h3>
+              {result.anchor.status === 'anchored' && (
+                <span
+                  className={
+                    result.anchor.ledgerComparison === 'matches'
+                      ? styles.badgePass
+                      : result.anchor.ledgerComparison === 'mismatch'
+                        ? styles.badgeFail
+                        : styles.badgeWarn
+                  }
+                >
+                  {result.anchor.ledgerComparison === 'matches'
+                    ? `ANCHORED · EPOCH ${result.anchor.latestEpoch} MATCHES LEDGER`
+                    : result.anchor.ledgerComparison === 'mismatch'
+                      ? `ANCHOR MISMATCH · EPOCH ${result.anchor.latestEpoch} DIVERGED FROM LEDGER`
+                      : `ANCHORED · EPOCH ${result.anchor.latestEpoch} (NEW ACTIVITY PENDING NEXT EPOCH)`}
+                </span>
+              )}
+              {result.anchor.status === 'not_yet_anchored' && (
+                <span className={styles.badgeWarn}>AWAITING FIRST ANCHOR EPOCH</span>
+              )}
+              {result.anchor.status === 'rpc_error' && (
+                <span className={styles.badgeFail}>RPC READ UNAVAILABLE</span>
+              )}
+            </div>
+
             <p className={styles.anchorDetail}>
               <strong>Contract:</strong> {result.anchor.contractName} on {result.anchor.network}
+              {result.anchor.contractAddress && result.anchor.contractExplorerUrl && (
+                <>
+                  {' · '}
+                  <a
+                    href={result.anchor.contractExplorerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.explorerLink}
+                  >
+                    <code>{result.anchor.contractAddress}</code>
+                  </a>
+                </>
+              )}
             </p>
-            <p className={styles.anchorDetail}>
-              <strong>Status:</strong>{' '}
-              {result.anchor.status === 'configured' && result.anchor.contractAddress
-                ? `Contract configured (${result.anchor.contractAddress}) — per-ballot on-chain epoch lookup pending cron activation`
-                : 'Contract ready — pending Chain 31 deployment & cron activation'}
-            </p>
+
+            {result.anchor.status === 'anchored' && result.anchor.onChain && (
+              <div className={styles.anchorHashes}>
+                <p className={styles.anchorDetail}>
+                  <strong>Latest On-Chain Epoch:</strong> #{result.anchor.onChain.epoch} ·{' '}
+                  <strong>Anchored Votes:</strong>{' '}
+                  {result.anchor.onChain.voteCount.toLocaleString()} ·{' '}
+                  <strong>Anchored At:</strong>{' '}
+                  {new Date(result.anchor.onChain.anchoredAtIso).toLocaleString()}
+                </p>
+                <p className={styles.anchorDetail}>
+                  <strong>On-Chain Head Hash:</strong>{' '}
+                  <code>{result.anchor.onChain.headHash}</code>
+                </p>
+                <p className={styles.anchorDetail}>
+                  <strong>On-Chain Tally Hash:</strong>{' '}
+                  <code>{result.anchor.onChain.tallyHash}</code>
+                </p>
+                <p className={styles.anchorDetail}>
+                  <strong>On-Chain Merkle Root:</strong>{' '}
+                  <code>{result.anchor.onChain.merkleRoot}</code>
+                </p>
+                {result.anchor.latestReceipt && (
+                  <p className={styles.anchorDetail}>
+                    <strong>
+                      {result.anchor.latestReceipt.epoch === result.anchor.onChain.epoch
+                        ? 'Anchor Tx:'
+                        : `Latest DB Receipt (Epoch #${result.anchor.latestReceipt.epoch}):`}
+                    </strong>{' '}
+                    <a
+                      href={result.anchor.latestReceipt.explorerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.explorerLink}
+                    >
+                      <code>{result.anchor.latestReceipt.txHash}</code>
+                    </a>
+                    {result.anchor.latestReceipt.blockNumber !== null && (
+                      <> (block #{result.anchor.latestReceipt.blockNumber.toLocaleString()})</>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {result.anchor.status === 'not_yet_anchored' && (
+              <p className={styles.anchorDetail}>
+                <strong>Status:</strong> Live on-chain check completed — no epoch anchored yet for
+                this ballot (daily anchor cron runs at 10:00 UTC).
+              </p>
+            )}
+
+            {result.anchor.status === 'rpc_error' && (
+              <p className={styles.anchorDetail}>
+                <strong>Status:</strong> Could not query Rootstock Testnet RPC right now. Off-chain
+                hash chain and tally checks above remain verified.
+              </p>
+            )}
+
+            {result.anchor.status === 'pending_deployment' && (
+              <p className={styles.anchorDetail}>
+                <strong>Status:</strong> Contract ready — pending Chain 31 deployment &amp; cron
+                activation.
+              </p>
+            )}
+
             <p className={styles.anchorDetail}>{result.anchor.pqIntegrity}</p>
           </div>
         </div>
