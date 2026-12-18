@@ -221,45 +221,46 @@ async function handle(req: Request) {
         vote_count: number;
       } | null;
 
+      let reconciledBlock: number | null | undefined = prevAnchor?.block_number;
+      let prevReverted = false;
+
+      // Reconcile any pending receipt even when new votes have arrived so older
+      // vote_anchors rows do not stay permanently unconfirmed in the database.
+      if (!dryRun && prevAnchor && prevAnchor.block_number === null && prevAnchor.tx_hash) {
+        const onChainReceipt = await readOnChainReceipt(prevAnchor.tx_hash as Hex);
+        if (onChainReceipt.status === 'confirmed' && onChainReceipt.blockNumber !== null) {
+          reconciledBlock = onChainReceipt.blockNumber;
+          const updatePayload: Record<string, unknown> = {
+            block_number: onChainReceipt.blockNumber,
+          };
+          if (onChainReceipt.anchoredAtIso) {
+            updatePayload.anchored_at = onChainReceipt.anchoredAtIso;
+          }
+          const anchorsTable = db.from('vote_anchors');
+          if (prevAnchor.id && typeof anchorsTable?.update === 'function') {
+            await anchorsTable.update(updatePayload).eq('id', prevAnchor.id);
+          }
+        } else if (onChainReceipt.status === 'reverted') {
+          prevReverted = true;
+        }
+      }
+
       if (
         prevAnchor &&
+        !prevReverted &&
         prevAnchor.head_hash.toLowerCase() === headHash.toLowerCase() &&
         prevAnchor.tally_hash.toLowerCase() === tallyHash.toLowerCase() &&
         Number(prevAnchor.vote_count) === totalVotes
       ) {
-        let reconciledBlock: number | null | undefined = prevAnchor.block_number;
-        let reverted = false;
-
-        if (!dryRun && prevAnchor.block_number === null && prevAnchor.tx_hash) {
-          const onChainReceipt = await readOnChainReceipt(prevAnchor.tx_hash as Hex);
-          if (onChainReceipt.status === 'confirmed' && onChainReceipt.blockNumber !== null) {
-            reconciledBlock = onChainReceipt.blockNumber;
-            const updatePayload: Record<string, unknown> = {
-              block_number: onChainReceipt.blockNumber,
-            };
-            if (onChainReceipt.anchoredAtIso) {
-              updatePayload.anchored_at = onChainReceipt.anchoredAtIso;
-            }
-            const anchorsTable = db.from('vote_anchors');
-            if (prevAnchor.id && typeof anchorsTable?.update === 'function') {
-              await anchorsTable.update(updatePayload).eq('id', prevAnchor.id);
-            }
-          } else if (onChainReceipt.status === 'reverted') {
-            reverted = true;
-          }
-        }
-
-        if (!reverted) {
-          results.push({
-            ballotId: ballot.id,
-            status: 'skipped_unchanged',
-            epoch: prevAnchor.epoch,
-            ...(prevAnchor.tx_hash ? { txHash: prevAnchor.tx_hash } : {}),
-            ...(reconciledBlock !== undefined ? { blockNumber: reconciledBlock } : {}),
-            voteCount: totalVotes,
-          });
-          continue;
-        }
+        results.push({
+          ballotId: ballot.id,
+          status: 'skipped_unchanged',
+          epoch: prevAnchor.epoch,
+          ...(prevAnchor.tx_hash ? { txHash: prevAnchor.tx_hash } : {}),
+          ...(reconciledBlock !== undefined ? { blockNumber: reconciledBlock } : {}),
+          voteCount: totalVotes,
+        });
+        continue;
       }
 
       const [chainRes, talliesRes, eventsRes] = await Promise.all([
