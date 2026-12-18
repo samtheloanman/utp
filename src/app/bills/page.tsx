@@ -156,13 +156,13 @@ export default async function BillsPage({ searchParams }: PageProps) {
 
       {places.length > 0 && (
         <nav aria-label="Filter by place" style={{ marginBottom: '1.25rem', lineHeight: 1.9, fontSize: 14 }}>
-          <Link href="/bills" style={place ? chip : activeChip} aria-current={place ? undefined : 'page'}>
+          <Link href={buildHref({ level, q })} style={place ? chip : activeChip} aria-current={place ? undefined : 'page'}>
             All places
           </Link>
           {places.map((p) => (
             <Link
               key={p.id}
-              href={`/bills?place=${p.id}`}
+              href={buildHref({ place: p.id, q })}
               style={p.id === place ? activeChip : chip}
               aria-current={p.id === place ? 'page' : undefined}
             >
@@ -192,7 +192,16 @@ export default async function BillsPage({ searchParams }: PageProps) {
       )}
 
       {bills.length === 0 ? (
-        <p style={{ color: 'var(--muted, #5E7A82)' }}>No bills have been stored yet.</p>
+        place || hasExtraFilters ? (
+          <p style={{ color: 'var(--muted, #5E7A82)' }}>
+            No stored bills match your current filters.{' '}
+            <Link href="/bills" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
+              Clear filters
+            </Link>
+          </p>
+        ) : (
+          <p style={{ color: 'var(--muted, #5E7A82)' }}>No bills have been stored yet.</p>
+        )
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {bills.map((b) => (

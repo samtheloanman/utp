@@ -85,7 +85,8 @@ function buildLegistarActions(
   m: Record<string, unknown>,
   introducedDate: string | null,
   passedDate: string | null,
-  lastActionDate: string | null,
+  enactmentDate: string | null,
+  agendaDay: string | null,
   status: string,
   matterType: string | null,
   chamber: string | null,
@@ -104,7 +105,6 @@ function buildLegistarActions(
   if (introducedDate) {
     add(introducedDate, matterType ? `${matterType} introduced` : 'Introduced', 'introduction');
   }
-  const agendaDay = validDay(m.MatterAgendaDate);
   if (agendaDay) {
     const todayIso = currentNow.toISOString().slice(0, 10);
     const isFuture = agendaDay > todayIso;
@@ -116,8 +116,9 @@ function buildLegistarActions(
   }
   if (passedDate) {
     add(passedDate, matterType ? `${matterType} passed` : 'Passed', 'passage');
-  } else if (lastActionDate && status && status !== 'Unknown') {
-    add(lastActionDate, status, 'status');
+  }
+  if (enactmentDate) {
+    add(enactmentDate, matterType ? `${matterType} enacted` : 'Enacted', 'enactment');
   }
   return actions;
 }
@@ -129,15 +130,31 @@ function toBill(j: LegistarJurisdiction, m: Record<string, unknown>, currentNow:
   const title = str(m.MatterTitle) || str(m.MatterName) || 'Untitled';
   const matterType = str(m.MatterTypeName).trim() || null;
   const chamber = str(m.MatterBodyName).trim() || null;
+  const todayIso = currentNow.toISOString().slice(0, 10);
   const introducedDate = clampDateToToday(day(m.MatterIntroDate), currentNow);
   const passedDate = clampDateToToday(day(m.MatterPassedDate), currentNow);
-  const lastActionDate = passedDate ?? clampDateToToday(day(m.MatterLastModifiedUtc), currentNow) ?? introducedDate;
-  const lastActionText = passedDate ? `Passed (${status})` : status !== 'Unknown' ? status : null;
+  const enactmentDate = clampDateToToday(day(m.MatterEnactmentDate), currentNow);
+  const agendaDay = validDay(m.MatterAgendaDate);
+  const pastAgendaDay = agendaDay && agendaDay <= todayIso ? agendaDay : null;
+  // Never use MatterLastModifiedUtc as a legislative action date — clerical edits are not actions.
+  const lastActionDate = enactmentDate ?? passedDate ?? pastAgendaDay ?? introducedDate;
+  const lastActionText = enactmentDate
+    ? `Enacted (${status})`
+    : passedDate
+      ? `Passed (${status})`
+      : pastAgendaDay
+        ? `Agenda item (${status})`
+        : introducedDate
+          ? status !== 'Unknown'
+            ? status
+            : 'Introduced'
+          : null;
   const actions = buildLegistarActions(
     m,
     introducedDate,
     passedDate,
-    lastActionDate,
+    enactmentDate,
+    agendaDay,
     status,
     matterType,
     chamber,

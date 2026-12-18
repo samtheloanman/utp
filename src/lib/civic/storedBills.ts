@@ -41,7 +41,7 @@ const VALID_LEVELS = new Set(['federal', 'state', 'county', 'municipal']);
 const COLUMNS = 'id,bill_number,title,status,source_url,updated_at,introduced_date,last_action_date,last_action_text,chamber,jurisdictions(name,level)';
 const COLUMNS_INNER = 'id,bill_number,title,status,source_url,updated_at,introduced_date,last_action_date,last_action_text,chamber,jurisdictions!inner(name,level)';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const BILL_NUMBER_RE = /^[A-Za-z]{0,6}[\s.\-]?\d+[A-Za-z0-9.\-]*$/;
+const BILL_NUMBER_RE = /^(?:[A-Za-z]{1,6}(?:\.[A-Za-z]{1,4})*[\s.\-]{0,2}\d+[A-Za-z0-9.\-]*|\d{2,4}[\-\/]\d+[A-Za-z0-9.\-]*|\d{3,})$/;
 
 type Row = {
   id: string;
@@ -111,7 +111,13 @@ export async function listStoredBills(
 
   let query = db.from('bills').select(useLevelFilter ? COLUMNS_INNER : COLUMNS);
   if (placeId && isBillId(placeId)) query = query.eq('jurisdiction_id', placeId);
-  if (useLevelFilter && level) query = query.eq('jurisdictions.level', level);
+  if (useLevelFilter && level) {
+    if (level === 'municipal' && typeof query.in === 'function') {
+      query = query.in('jurisdictions.level', ['municipal', 'local']);
+    } else {
+      query = query.eq('jurisdictions.level', level);
+    }
+  }
 
   if (rawQ) {
     if (isBillId(rawQ)) {

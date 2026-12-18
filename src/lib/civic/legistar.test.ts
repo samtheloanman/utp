@@ -106,6 +106,33 @@ describe('legistarAdapter', () => {
     expect(r.items[0].actions?.some((a) => a.actionType === 'scheduled' && a.actionDate === '2026-11-25')).toBe(true);
   });
 
+  it('never fabricates a legislative action from MatterLastModifiedUtc clerical edits', async () => {
+    const r = await mk(
+      ok([
+        {
+          ...row(11),
+          MatterIntroDate: '2026-11-01T00:00:00',
+          MatterPassedDate: null,
+          MatterAgendaDate: null,
+          MatterEnactmentDate: null,
+          MatterLastModifiedUtc: '2026-11-18T14:00:00Z',
+          MatterStatusName: 'In Committee',
+          MatterTypeName: 'Ordinance',
+        },
+      ]),
+    ).fetchBills({ limit: 5 });
+    expect(r.items[0].lastActionDate).toBe('2026-11-01');
+    expect(r.items[0].actions).toEqual([
+      {
+        actionDate: '2026-11-01',
+        actionText: 'Ordinance introduced',
+        actionType: 'introduction',
+        chamber: null,
+      },
+    ]);
+    expect(r.items[0].actions?.some((a) => a.actionDate === '2026-11-18')).toBe(false);
+  });
+
   it('marks exactly the 6 frozen Legistar endpoints as stale', () => {
     const stale = LEGISTAR_JURISDICTIONS.filter((j) => isFrozenLegistarClient(j.client)).map((j) => j.client);
     expect(new Set(stale)).toEqual(FROZEN_LEGISTAR_CLIENTS);

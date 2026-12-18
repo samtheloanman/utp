@@ -207,20 +207,51 @@ export async function ingestBills(
       }
     }
 
-    if (candidateActions.length > 0) {
-      const billIds = [...new Set(candidateActions.map((a) => a.bill_id))];
+    const allBatchBillIds = [...new Set(billIdByExternal.values())];
+    if (allBatchBillIds.length > 0) {
+      const todayIso = refNow.toISOString().slice(0, 10);
       const existingKeys = new Set<string>();
+      const incomingScheduledKeys = new Set(
+        candidateActions
+          .filter((a) => a.action_type === 'scheduled')
+          .map((a) => `${a.bill_id}|${a.action_date}|${a.action_text}`),
+      );
+      const staleScheduledIds: string[] = [];
+
       const actionsTable = db.from('bill_actions');
       if (typeof actionsTable.select === 'function') {
         const existing = await actionsTable
-          .select('bill_id,action_date,action_text')
-          .in('bill_id', billIds);
+          .select('id,bill_id,action_date,action_text,action_type')
+          .in('bill_id', allBatchBillIds);
         if (!existing.error && Array.isArray(existing.data)) {
-          for (const row of existing.data as Array<{ bill_id: string; action_date: string; action_text: string }>) {
-            existingKeys.add(`${row.bill_id}|${row.action_date}|${row.action_text}`);
+          for (const row of existing.data as Array<{
+            id?: string;
+            bill_id: string;
+            action_date: string;
+            action_text: string;
+            action_type?: string | null;
+          }>) {
+            const key = `${row.bill_id}|${row.action_date}|${row.action_text}`;
+            existingKeys.add(key);
+            if (
+              row.id &&
+              row.action_type === 'scheduled' &&
+              row.action_date >= todayIso &&
+              !incomingScheduledKeys.has(key)
+            ) {
+              staleScheduledIds.push(row.id);
+            }
           }
         }
       }
+
+      // Reconcile canceled/postponed upcoming scheduled actions so stale agenda dates
+      // cannot remain eligible for "Next confirmed event".
+      if (staleScheduledIds.length > 0 && typeof actionsTable.delete === 'function') {
+        const del = await db.from('bill_actions').delete().in('id', staleScheduledIds);
+        if (del.error) return fail('bill actions reconcile failed');
+      }
+
       const toInsert = candidateActions.filter(
         (a) => !existingKeys.has(`${a.bill_id}|${a.action_date}|${a.action_text}`),
       );

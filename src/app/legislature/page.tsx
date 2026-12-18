@@ -49,8 +49,8 @@ export default async function LegislaturePage({ searchParams }: PageProps) {
       : await getLegislature('US');
 
   const place = data.jurisdiction?.name;
-  const status = data.status;
   const isArchivedLocal = Boolean(local && isFrozenLegistarClient(local));
+  const status = isArchivedLocal && data.status === 'live' ? 'stale' : data.status;
 
   return (
     <div style={{ padding: '2rem 1.25rem', maxWidth: 960, margin: '0 auto' }}>

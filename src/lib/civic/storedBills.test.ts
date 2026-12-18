@@ -30,7 +30,7 @@ function db(result: unknown) {
 function recordingDb(result: unknown) {
   const calls: Array<[string, ...unknown[]]> = [];
   const chain: Record<string, unknown> = { then: (r: (v: unknown) => unknown) => Promise.resolve(result).then(r) };
-  for (const m of ['select', 'order', 'eq', 'limit', 'ilike', 'textSearch']) chain[m] = (...a: unknown[]) => { calls.push([m, ...a]); return chain; };
+  for (const m of ['select', 'order', 'eq', 'in', 'limit', 'ilike', 'textSearch']) chain[m] = (...a: unknown[]) => { calls.push([m, ...a]); return chain; };
   return { db: { from: (t: string) => { calls.push(['from', t]); return chain; } } as never, calls };
 }
 
@@ -89,6 +89,8 @@ describe('stored bills', () => {
 
   it('filters by government level and routes exact bill-ID vs Postgres FTS queries', async () => {
     expect(looksLikeBillNumber('HR.123')).toBe(true);
+    expect(looksLikeBillNumber('H.R. 1234')).toBe(true);
+    expect(looksLikeBillNumber('S.Res. 45')).toBe(true);
     expect(looksLikeBillNumber('AB-1265')).toBe(true);
     expect(looksLikeBillNumber('affordable housing')).toBe(false);
 
@@ -98,7 +100,8 @@ describe('stored bills', () => {
     expect(c1).toContainEqual(['ilike', 'bill_number', '%HR.123%']);
 
     const { db: d2, calls: c2 } = recordingDb({ data: [], error: null });
-    await listStoredBills(20, d2, undefined, { q: 'housing transit' });
+    await listStoredBills(20, d2, undefined, { level: 'municipal', q: 'housing transit' });
+    expect(c2).toContainEqual(['in', 'jurisdictions.level', ['municipal', 'local']]);
     expect(c2).toContainEqual(['textSearch', 'search_tsv', 'housing transit', { type: 'plain', config: 'english' }]);
   });
 
