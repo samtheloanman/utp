@@ -1,6 +1,8 @@
 export const DEFAULT_TIMEOUT_MS = 8000;
 
-export const CIVIC_USER_AGENT = 'UnitingThePeople/1.0 (+https://unitingthepeople.com; civic-ingest)';
+// Keep a plain Product/Version User-Agent without an embedded URL; Akamai
+// EdgeSuite WAF on webapi.legistar.com returns HTTP 403 for UAs containing URLs.
+export const CIVIC_USER_AGENT = 'UnitingThePeople/1.0';
 
 const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

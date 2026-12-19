@@ -8,6 +8,8 @@ describe('civic http helpers', () => {
       Accept: 'application/json',
       'X-Api-Key': 'k',
     });
+    // Akamai WAF on webapi.legistar.com blocks User-Agent headers containing URLs (HTTP 403).
+    expect(CIVIC_USER_AGENT).not.toMatch(/https?:\/\//i);
   });
 
   it('clamps future dates (> today) and invalid dates to null', () => {
