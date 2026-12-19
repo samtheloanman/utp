@@ -2,6 +2,7 @@ import { congressAdapter } from './congress';
 import { recordHash } from './hash';
 import { withTimeout } from './http';
 import { legistarAdapter, LEGISTAR_JURISDICTIONS } from './legistar';
+import { openStatesAdapter } from './openstates';
 import type { CivicBill, SourceResult } from './types';
 
 export interface LegislatureDeps {
@@ -95,4 +96,25 @@ export async function getLocalLegislature(clientParam: string, d: LegislatureDep
     ? await legistarAdapter(jurisdiction, { fetch: d.fetch, now: d.now, timeoutMs: d.timeoutMs }).fetchBills({ limit: LIMIT })
     : NOT_INTEGRATED;
   return { ...envelope(result, now), jurisdiction };
+}
+
+/** State-level bills via Open States (currently California). */
+export async function getStateLegislature(stateParam: string, d: LegislatureDeps = {}) {
+  const state = (stateParam || 'CA').toUpperCase();
+  const now = d.now ? d.now() : new Date();
+  const hasKey = 'apiKey' in d;
+  const result =
+    state === 'CA'
+      ? await openStatesAdapter({
+          apiKey: hasKey ? d.apiKey : process.env.OPENSTATES_API_KEY,
+          fetch: d.fetch,
+          now: d.now,
+          timeoutMs: d.timeoutMs,
+        }).fetchBills({ limit: LIMIT })
+      : NOT_INTEGRATED;
+  return {
+    ...envelope(result, now),
+    state,
+    jurisdiction: state === 'CA' ? { name: 'California (State)', code: 'US-CA' } : null,
+  };
 }

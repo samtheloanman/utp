@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ingestBills, legistarTarget, shortTitle } from './ingest';
+import { congressTarget, ingestBills, legistarTarget, markSourceStale, openStatesCaTarget, shortTitle } from './ingest';
 import type { CivicBill, SourceResult } from './types';
 
 const SF = { client: 'sfgov', name: 'San Francisco', ocdId: 'ocd-division/country:us/state:ca/place:san_francisco' };
@@ -16,14 +16,15 @@ function live(items: CivicBill[]): SourceResult<CivicBill> {
   return { status: 'live', items, fetchedAt: '2026-11-18T00:00:00.000Z', source: { name: 'Legistar (San Francisco)', url: 'https://webapi.legistar.com/v1/sfgov' } };
 }
 
-type Op = { table: string; op: 'upsert' | 'update' | 'insert'; values: unknown; opts?: unknown; where?: unknown[] };
+type Op = { table: string; op: 'upsert' | 'update' | 'insert' | 'delete'; values: unknown; opts?: unknown; where?: unknown[] };
 
 /** Records every write in order. `fail` names a table whose upsert errors. */
-function fakeDb(fail?: string) {
+function fakeDb(fail?: string, existingActions: Array<Record<string, unknown>> = []) {
   const ops: Op[] = [];
   const chain = (op: Op, res: { data: Array<Record<string, unknown>> | null; error: unknown }) => {
     const c = {
       eq: (...where: unknown[]) => { op.where = where; return c; },
+      in: (...where: unknown[]) => { op.where = where; return c; },
       select: () => c,
       single: async () => ({ data: res.data?.[0] ?? null, error: res.error }),
       then: (r: (v: unknown) => unknown, j?: (e: unknown) => unknown) => Promise.resolve(res).then(r, j),
@@ -32,6 +33,9 @@ function fakeDb(fail?: string) {
   };
   const db = {
     from: (table: string) => ({
+      select: () => ({
+        in: async () => ({ data: table === 'bill_actions' ? existingActions : [], error: null }),
+      }),
       upsert: (values: unknown, opts: unknown) => {
         const op: Op = { table, op: 'upsert', values, opts };
         ops.push(op);
@@ -43,6 +47,7 @@ function fakeDb(fail?: string) {
       },
       update: (values: unknown) => { const op: Op = { table, op: 'update', values }; ops.push(op); return chain(op, { data: [{ id: 'data_sources-id' }], error: null }); },
       insert: (values: unknown) => { const op: Op = { table, op: 'insert', values }; ops.push(op); return chain(op, { data: null, error: null }); },
+      delete: () => { const op: Op = { table, op: 'delete', values: null }; ops.push(op); return chain(op, { data: null, error: null }); },
     }),
   };
   const last = (table: string, op: Op['op']) => ops.filter((o) => o.table === table && o.op === op).at(-1);
@@ -144,5 +149,94 @@ describe('ingestBills', () => {
     const { db, last } = fakeDb();
     await ingestBills(db, legistarTarget(SF), live([{ ...bill(3), number: '' }]));
     expect((last('bills', 'upsert')!.values as Array<{ bill_number: string }>)[0].bill_number).toBe('legistar-sfgov-3');
+  });
+
+  it('clamps future introducedDate and populates bill_actions', async () => {
+    const { db, last } = fakeDb();
+    const out = await ingestBills(
+      db,
+      legistarTarget(SF),
+      live([
+        {
+          ...bill(7),
+          introducedDate: '2029-01-01',
+          actions: [
+            { actionDate: '2026-11-10', actionText: 'Ordinance introduced', actionType: 'introduction', chamber: 'Board' },
+            { actionDate: '2026-11-10', actionText: 'Ordinance introduced', actionType: 'introduction', chamber: 'Board' },
+          ],
+        },
+      ]),
+    );
+    expect(out).toEqual({ ok: true, stored: 1, actionsStored: 1 });
+    expect((last('bills', 'upsert')!.values as Array<{ introduced_date: string | null }>)[0].introduced_date).toBeNull();
+    expect(last('bill_actions', 'insert')!.values).toEqual([
+      {
+        bill_id: 'bill-legistar-sfgov-7',
+        action_date: '2026-11-10',
+        action_text: 'Ordinance introduced',
+        action_type: 'introduction',
+        chamber: 'Board',
+      },
+    ]);
+  });
+
+  it('reconciles postponed or canceled future scheduled actions in bill_actions', async () => {
+    const { db, last } = fakeDb(undefined, [
+      {
+        id: 'act-old-scheduled',
+        bill_id: 'bill-legistar-sfgov-7',
+        action_date: '2026-11-25',
+        action_text: 'Scheduled on agenda (In Committee)',
+        action_type: 'scheduled',
+      },
+      {
+        id: 'act-past-intro',
+        bill_id: 'bill-legistar-sfgov-7',
+        action_date: '2026-11-01',
+        action_text: 'Ordinance introduced',
+        action_type: 'introduction',
+      },
+    ]);
+    // Upstream postponed the agenda date from 2026-11-25 to 2026-12-05
+    const out = await ingestBills(
+      db,
+      legistarTarget(SF),
+      live([
+        {
+          ...bill(7),
+          actions: [
+            { actionDate: '2026-11-01', actionText: 'Ordinance introduced', actionType: 'introduction', chamber: 'Board' },
+            { actionDate: '2026-12-05', actionText: 'Scheduled on agenda (In Committee)', actionType: 'scheduled', chamber: 'Board' },
+          ],
+        },
+      ]),
+    );
+    expect(out).toEqual({ ok: true, stored: 1, actionsStored: 1 });
+    // Old future scheduled row must be deleted; historical intro row must NOT be deleted
+    expect(last('bill_actions', 'delete')!.where).toEqual(['id', ['act-old-scheduled']]);
+    // Only the new scheduled action should be inserted
+    expect(last('bill_actions', 'insert')!.values).toEqual([
+      {
+        bill_id: 'bill-legistar-sfgov-7',
+        action_date: '2026-12-05',
+        action_text: 'Scheduled on agenda (In Committee)',
+        action_type: 'scheduled',
+        chamber: 'Board',
+      },
+    ]);
+  });
+
+  it('builds federal and state targets and marks stale sources without mutating bills', async () => {
+    expect(congressTarget().jurisdiction.level).toBe('federal');
+    expect(openStatesCaTarget().jurisdiction.level).toBe('state');
+    const { db, ops } = fakeDb();
+    await markSourceStale(db, 'legistar-detroit', 'Frozen endpoint');
+    expect(ops).toHaveLength(1);
+    expect(ops[0]).toMatchObject({
+      table: 'data_sources',
+      op: 'update',
+      where: ['slug', 'legistar-detroit'],
+      values: { adapter_status: 'stale', last_error: 'Frozen endpoint' },
+    });
   });
 });
