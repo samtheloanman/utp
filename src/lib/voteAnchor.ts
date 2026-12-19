@@ -299,8 +299,23 @@ export interface WriteOnChainAnchorParams {
 
 export interface WriteOnChainAnchorResult {
   txHash: Hex;
-  blockNumber: number;
+  blockNumber: number | null;
   anchoredAtIso: string;
+  confirmed: boolean;
+}
+
+export interface OnChainReceiptResult {
+  status: 'confirmed' | 'pending' | 'reverted';
+  blockNumber: number | null;
+  anchoredAtIso: string | null;
+}
+
+function isReceiptWaitTimeoutError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return (
+    err.name === 'WaitForTransactionReceiptTimeoutError' ||
+    /timed out/i.test(err.message)
+  );
 }
 
 function normalizePrivateKey(raw: string): Hex {
@@ -310,6 +325,50 @@ function normalizePrivateKey(raw: string): Hex {
     throw new Error('VOTE_ANCHOR_PRIVATE_KEY must be a 32-byte hex private key');
   }
   return `0x${hex}` as Hex;
+}
+
+export async function readOnChainReceipt(
+  txHash: Hex,
+  opts?: { rpcUrl?: string; timeoutMs?: number },
+): Promise<OnChainReceiptResult> {
+  const rpcUrl = opts?.rpcUrl || resolveVoteAnchorRpcUrl();
+  const chain = makeRskTestnetChain(rpcUrl);
+
+  try {
+    const publicClient = createPublicClient({
+      chain,
+      transport: http(rpcUrl, { timeout: opts?.timeoutMs ?? 8_000, retryCount: 1 }),
+    });
+
+    const receipt = await publicClient.getTransactionReceipt({ hash: txHash });
+    if (receipt.status !== 'success') {
+      return {
+        status: 'reverted',
+        blockNumber: Number(receipt.blockNumber),
+        anchoredAtIso: null,
+      };
+    }
+
+    let anchoredAtIso: string | null = null;
+    try {
+      const block = await publicClient.getBlock({ blockNumber: receipt.blockNumber });
+      anchoredAtIso = new Date(Number(block.timestamp) * 1000).toISOString();
+    } catch {
+      // Leave anchoredAtIso null if getBlock fails; caller preserves existing timestamp
+    }
+
+    return {
+      status: 'confirmed',
+      blockNumber: Number(receipt.blockNumber),
+      anchoredAtIso,
+    };
+  } catch {
+    return {
+      status: 'pending',
+      blockNumber: null,
+      anchoredAtIso: null,
+    };
+  }
 }
 
 export async function writeOnChainAnchor(
@@ -345,10 +404,23 @@ export async function writeOnChainAnchor(
     ],
   });
 
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash: txHash,
-    timeout: 45_000,
-  });
+  let receipt;
+  try {
+    receipt = await publicClient.waitForTransactionReceipt({
+      hash: txHash,
+      timeout: 45_000,
+    });
+  } catch (err) {
+    if (isReceiptWaitTimeoutError(err)) {
+      return {
+        txHash,
+        blockNumber: null,
+        anchoredAtIso: new Date().toISOString(),
+        confirmed: false,
+      };
+    }
+    throw err;
+  }
 
   if (receipt.status !== 'success') {
     throw new Error(`VoteAnchor.anchor tx reverted: ${txHash}`);
@@ -366,5 +438,6 @@ export async function writeOnChainAnchor(
     txHash,
     blockNumber: Number(receipt.blockNumber),
     anchoredAtIso,
+    confirmed: true,
   };
 }
