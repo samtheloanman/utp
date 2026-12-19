@@ -5,10 +5,11 @@ import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { FeedbackWidget } from "@/components/feedback/FeedbackWidget";
+import { GlobalNav } from "@/components/ui/GlobalNav";
 
 export const metadata: Metadata = {
-  title: "UTP — Universal Transaction Protocol",
-  description: "Decentralized governance, event voting, BTC-backed stablecoin, world news, and global legislature tracking.",
+  title: "Uniting the People",
+  description: "Vote on priority issues, track federal, state, county, and city legislation, read independent news, and verify every ballot on-chain.",
 };
 
 export default function RootLayout({
@@ -17,10 +18,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
         <Providers>
           <SmoothScroll>
+            <GlobalNav />
             {children}
           </SmoothScroll>
           <FeedbackWidget />

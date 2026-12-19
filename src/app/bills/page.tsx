@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  searchParams?: Promise<{ place?: string; level?: string; q?: string }>;
+  searchParams?: Promise<{ place?: string; level?: string; q?: string; includeProcedural?: string }>;
 }
 
 const LEVELS = [
@@ -41,16 +41,17 @@ const chip: React.CSSProperties = {
 const activeChip: React.CSSProperties = {
   ...chip,
   background: 'var(--primary-soft, #E2F3F7)',
-  borderColor: 'var(--primary, #17A6C8)',
+  border: '1px solid var(--primary, #17A6C8)',
   color: 'var(--primary-deep, #0E7C96)',
   fontWeight: 600,
 };
 
-function buildHref(params: { place?: string; level?: string; q?: string }): string {
+function buildHref(params: { place?: string; level?: string; q?: string; includeProcedural?: boolean }): string {
   const sp = new URLSearchParams();
   if (params.level) sp.set('level', params.level);
   if (params.place) sp.set('place', params.place);
   if (params.q) sp.set('q', params.q);
+  if (params.includeProcedural) sp.set('includeProcedural', '1');
   const qs = sp.toString();
   return qs ? `/bills?${qs}` : '/bills';
 }
@@ -60,14 +61,15 @@ export default async function BillsPage({ searchParams }: PageProps) {
   const place = sp.place;
   const level = sp.level?.toLowerCase();
   const q = sp.q?.trim();
-  const hasExtraFilters = Boolean(level || q);
+  const includeProcedural = sp.includeProcedural === '1';
+  const hasExtraFilters = Boolean(level || q || includeProcedural);
 
   const [bills, places, activity] = await Promise.all([
     hasExtraFilters
-      ? listStoredBills(50, undefined, place, { level, q })
+      ? listStoredBills(50, undefined, place, { level, q, includeProcedural })
       : listStoredBills(50, undefined, place),
     listPlaces(),
-    getLegislativeActivity(),
+    getLegislativeActivity(undefined, undefined, { placeId: place, level, q }),
   ]);
 
   return (
@@ -78,9 +80,9 @@ export default async function BillsPage({ searchParams }: PageProps) {
         </h1>
         <p style={{ marginBottom: '0.75rem', color: 'var(--ink-soft, #2A4750)' }}>
           Real legislation pulled from federal, state, county, and city records. Each bill links directly to its official
-          source and keeps its permanent record ID.{' '}
+          source and keeps its permanent record ID —{' '}
           <Link href="/coverage" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
-            See which places are covered
+            see which places are covered
           </Link>
           .
         </p>
@@ -92,7 +94,7 @@ export default async function BillsPage({ searchParams }: PageProps) {
           return (
             <Link
               key={lv.key || 'all'}
-              href={buildHref({ level: lv.key || undefined, q })}
+              href={buildHref({ level: lv.key || undefined, q, includeProcedural })}
               style={isCurrent ? activeChip : chip}
               aria-current={isCurrent ? 'page' : undefined}
             >
@@ -116,6 +118,7 @@ export default async function BillsPage({ searchParams }: PageProps) {
       >
         {level ? <input type="hidden" name="level" value={level} /> : null}
         {place ? <input type="hidden" name="place" value={place} /> : null}
+        {includeProcedural ? <input type="hidden" name="includeProcedural" value="1" /> : null}
         <input
           type="search"
           name="q"
@@ -146,23 +149,29 @@ export default async function BillsPage({ searchParams }: PageProps) {
         {TOPICS.map((topic) => (
           <Link
             key={topic}
-            href={buildHref({ level, place, q: topic.toLowerCase() })}
+            href={buildHref({ level, place, q: topic.toLowerCase(), includeProcedural })}
             style={q?.toLowerCase() === topic.toLowerCase() ? activeChip : chip}
           >
             {topic}
           </Link>
         ))}
+        <Link
+          href={buildHref({ level, place, q, includeProcedural: !includeProcedural })}
+          style={includeProcedural ? activeChip : chip}
+        >
+          {includeProcedural ? 'Hide procedural' : 'Show procedural'}
+        </Link>
       </div>
 
       {places.length > 0 && (
         <nav aria-label="Filter by place" style={{ marginBottom: '1.25rem', lineHeight: 1.9, fontSize: 14 }}>
-          <Link href={buildHref({ level, q })} style={place ? chip : activeChip} aria-current={place ? undefined : 'page'}>
+          <Link href={buildHref({ level, q, includeProcedural })} style={place ? chip : activeChip} aria-current={place ? undefined : 'page'}>
             All places
           </Link>
           {places.map((p) => (
             <Link
               key={p.id}
-              href={buildHref({ place: p.id, q })}
+              href={buildHref({ place: p.id, q, includeProcedural })}
               style={p.id === place ? activeChip : chip}
               aria-current={p.id === place ? 'page' : undefined}
             >

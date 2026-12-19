@@ -35,6 +35,14 @@ export interface Tally {
 export interface BillListFilters {
   level?: string;
   q?: string;
+  includeProcedural?: boolean;
+}
+
+const PROCEDURAL_TITLE_RE =
+  /^(?:call to order|roll call|land acknowledgm?ent|pledge of allegiance|invocation|adjournment|approval of (?:the )?(?:meeting )?minutes|minutes of (?:the )?|recording for the entire meeting|public comment(?: period)?|general public comment|announcements?|ceremonial(?: items?)?)\b/i;
+
+export function isProceduralBillTitle(title: string): boolean {
+  return PROCEDURAL_TITLE_RE.test(title.trim());
 }
 
 const VALID_LEVELS = new Set(['federal', 'state', 'county', 'municipal']);
@@ -138,7 +146,8 @@ export async function listStoredBills(
     readFailed('bills', error);
     return [];
   }
-  return (data as unknown as Row[]).map(toBill);
+  const bills = (data as unknown as Row[]).map(toBill);
+  return filters?.includeProcedural ? bills : bills.filter((b) => !isProceduralBillTitle(b.title));
 }
 
 /** Every stored jurisdiction, by name. */

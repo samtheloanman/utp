@@ -89,6 +89,7 @@ export function NewsFeedClient({
             const dateLabel = new Date(item.publishedAt).toLocaleDateString('en-US', {
               month: 'short',
               day: 'numeric',
+              timeZone: 'UTC',
             });
             const proposeHref = `/propose?title=${encodeURIComponent(item.title)}&sourceUrl=${encodeURIComponent(item.link)}`;
             return (
@@ -113,9 +114,19 @@ export function NewsFeedClient({
                 </div>
                 <div className={styles.cardFooter}>
                   <span>{dateLabel}</span>
-                  <Link href={proposeHref} className={styles.proposeLink}>
-                    Propose Ballot →
-                  </Link>
+                  <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.proposeLink}
+                    >
+                      Read source ↗
+                    </a>
+                    <Link href={proposeHref} className={styles.proposeLink}>
+                      Propose Ballot →
+                    </Link>
+                  </div>
                 </div>
               </article>
             );

@@ -108,7 +108,11 @@ export function VerifyClient() {
       const res = await fetch(`/api/verify?ballotId=${encodeURIComponent(trimmed)}`);
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Verification failed.');
+        const rawErr = typeof data.error === 'string' ? data.error : '';
+        const friendlyErr = /ballotid/i.test(rawErr)
+          ? 'Please enter a valid ballot ID (UUID) or select a ballot from the list above.'
+          : rawErr || 'Verification failed.';
+        setError(friendlyErr);
         setResult(null);
         return;
       }
@@ -197,7 +201,7 @@ export function VerifyClient() {
 
           <div className={styles.checksGrid}>
             <div className={styles.checkCard}>
-              <span className={styles.checkLabel}>Hash Chain (verify_ballot_chain)</span>
+              <span className={styles.checkLabel}>Hash Chain Integrity</span>
               <span
                 className={
                   result.verification.chainValid ? styles.badgePass : styles.badgeFail
@@ -208,7 +212,7 @@ export function VerifyClient() {
             </div>
 
             <div className={styles.checkCard}>
-              <span className={styles.checkLabel}>Tally Consistency (verify_tallies)</span>
+              <span className={styles.checkLabel}>Tally Consistency</span>
               <span
                 className={
                   result.verification.talliesValid ? styles.badgePass : styles.badgeFail

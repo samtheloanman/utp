@@ -1,7 +1,9 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { createBrowserSupabaseClient } from '@/lib/supabaseAuth/browser';
 
 interface Proposal {
   id: string;
@@ -32,6 +34,26 @@ function ProposeForm() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase?.auth?.getSession) {
+      setSignedIn(false);
+      return;
+    }
+    Promise.resolve(supabase.auth.getSession())
+      .then((res) => {
+        if (active) setSignedIn(Boolean(res?.data?.session));
+      })
+      .catch(() => {
+        if (active) setSignedIn(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +98,26 @@ function ProposeForm() {
     <div style={{ padding: '2rem', maxWidth: 720, margin: '0 auto' }}>
       <h1 style={{ fontSize: '2rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Propose an action</h1>
       <p>Put an issue in front of the community. Link the bill or article it is about so others can check it.</p>
+      {signedIn === false && (
+        <div
+          role="note"
+          style={{
+            marginTop: '1rem',
+            padding: '0.75rem 1rem',
+            borderRadius: 'var(--r-sm, 9px)',
+            background: 'var(--primary-soft, #E2F3F7)',
+            border: '1px solid var(--primary, #17A6C8)',
+            color: 'var(--ink, #082A33)',
+            fontSize: '0.92rem',
+          }}
+        >
+          You&apos;ll need to{' '}
+          <Link href="/login?redirect=/propose" style={{ fontWeight: 600, color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
+            sign in
+          </Link>{' '}
+          before submitting a proposal.
+        </div>
+      )}
       <form onSubmit={submit} style={{ marginTop: '1rem' }}>
         <label>Title
           <input style={field} value={title} onChange={(e) => setTitle(e.target.value)} minLength={5} maxLength={200} required />
