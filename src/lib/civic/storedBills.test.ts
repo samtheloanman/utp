@@ -6,6 +6,7 @@ import {
   getStoredBill,
   getTally,
   isBillId,
+  isProceduralBillTitle,
   listPlaces,
   listStoredBills,
   looksLikeBillNumber,
@@ -122,5 +123,24 @@ describe('stored bills', () => {
         now,
       ),
     ).toBeNull();
+  });
+
+  it('hides procedural agenda items by default and includes them when includeProcedural is true', async () => {
+    expect(isProceduralBillTitle('Call to order and Roll Call')).toBe(true);
+    expect(isProceduralBillTitle('Land Acknowledgment')).toBe(true);
+    expect(isProceduralBillTitle('Approval of Meeting Minutes')).toBe(true);
+    expect(isProceduralBillTitle('RECORDING FOR THE ENTIRE MEETING')).toBe(true);
+    expect(isProceduralBillTitle('Affordable Housing Preservation Act')).toBe(false);
+
+    const rows = [
+      ROW,
+      { ...ROW, id: '2', title: 'Call to order and Roll Call' },
+      { ...ROW, id: '3', title: 'Land Acknowledgment' },
+    ];
+    const hidden = await listStoredBills(10, db({ data: rows, error: null }));
+    expect(hidden.map((b) => b.title)).toEqual(['Budget']);
+
+    const shown = await listStoredBills(10, db({ data: rows, error: null }), undefined, { includeProcedural: true });
+    expect(shown).toHaveLength(3);
   });
 });

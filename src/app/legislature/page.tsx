@@ -25,6 +25,20 @@ interface PageProps {
   searchParams?: Promise<{ local?: string; level?: string; state?: string }>;
 }
 
+function formatUtcTimestamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'UTC',
+    timeZoneName: 'short',
+  }).format(d);
+}
+
 const navChip: React.CSSProperties = {
   display: 'inline-block',
   marginRight: '0.5rem',
@@ -51,6 +65,8 @@ export default async function LegislaturePage({ searchParams }: PageProps) {
   const place = data.jurisdiction?.name;
   const isArchivedLocal = Boolean(local && isFrozenLegistarClient(local));
   const status = isArchivedLocal && data.status === 'live' ? 'stale' : data.status;
+
+  const fetchedLabel = data.fetchedAt ? formatUtcTimestamp(data.fetchedAt) : null;
 
   return (
     <div style={{ padding: '2rem 1.25rem', maxWidth: 960, margin: '0 auto' }}>
@@ -87,11 +103,11 @@ export default async function LegislaturePage({ searchParams }: PageProps) {
       ) : null}
 
       <p style={{ marginBottom: '0.5rem' }}>
-        <DataStatusBadge status={status} fetchedAt={data.fetchedAt} />
+        <DataStatusBadge status={status} fetchedAt={fetchedLabel} />
       </p>
-      {data.fetchedAt && (
+      {fetchedLabel && (
         <p style={{ fontSize: '0.88rem', color: 'var(--muted, #5E7A82)', marginBottom: '1rem' }}>
-          Fetched: {data.fetchedAt} from {data.source.name}
+          Fetched: {fetchedLabel} from {data.source.name}
         </p>
       )}
       {data.items.length > 0 ? (

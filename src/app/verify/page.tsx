@@ -23,9 +23,8 @@ export default function VerifyPage() {
           <h1 className={styles.title}>Verify any ballot chain &amp; tally</h1>
           <p className={styles.lede}>
             Every vote cast on Uniting the People is linked into an append-only SHA-256 hash
-            chain. Select an active ballot or paste any ballot UUID below to run live{' '}
-            <code>verify_ballot_chain()</code> and <code>verify_tallies()</code> checks directly
-            against the ledger.
+            chain. Select an active ballot or paste any ballot UUID below to run live hash chain
+            integrity and tally consistency checks directly against the ledger.
           </p>
         </header>
 

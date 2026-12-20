@@ -256,7 +256,20 @@ export function BallotCard({
 
         <div className="icard-foot">
           <span className="icard-voices"><Icon name="users" size={14} stroke={1.9} /><b>{fmt(totalVotes)}</b> total voices</span>
-          {ballot.closes_at && <span className="deadline"><Icon name="clock" size={13} stroke={1.9} />Closes {new Date(ballot.closes_at).toLocaleDateString()}</span>}
+          {ballot.closes_at && (
+            <span className="deadline">
+              <Icon name="clock" size={13} stroke={1.9} />Closes{' '}
+              {new Date(ballot.closes_at).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                timeZone: 'UTC',
+              })}
+            </span>
+          )}
+          <Link href={`/issue/${ballot.id}`} className="icard-link" style={{ marginLeft: 'auto', fontSize: '0.82rem', fontWeight: 600 }}>
+            View details →
+          </Link>
         </div>
       </div>
     </article>
@@ -304,10 +317,18 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
     }
   };
   
+  const handleHome = () => {
+    if (onHome) {
+      onHome();
+    } else {
+      router.push('/');
+    }
+  };
+
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <div className="brand" onClick={onHome} style={{ cursor: 'pointer' }}>
+        <div className="brand" onClick={handleHome} style={{ cursor: 'pointer' }}>
           <BrandMark size={36} />
           <div className="brand-name">
             <b>Uniting the People</b>
@@ -315,30 +336,32 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
           </div>
         </div>
 
-        <div className="searchbox">
-          <Icon name="search" size={16} stroke={2} />
-          <input 
-            value={query || ''} 
-            onChange={(e) => onQuery && onQuery(e.target.value)} 
-            placeholder="Search issues, places, topics" 
-          />
-        </div>
+        {onQuery && (
+          <div className="searchbox">
+            <Icon name="search" size={16} stroke={2} />
+            <input 
+              value={query || ''} 
+              onChange={(e) => onQuery(e.target.value)} 
+              placeholder="Search issues, places, topics" 
+            />
+          </div>
+        )}
 
-        <div className="topbar-actions">
-          <Link href="/how-it-works" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <Icon name="shield" size={15} stroke={1.9} />How it works
-          </Link>
+        <nav className="topbar-actions" aria-label="Primary navigation">
           <Link href="/bills" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Bills</Link>
+          <Link href="/legislature" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Legislature</Link>
+          <Link href="/coverage" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Coverage</Link>
           <Link href="/news" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>News</Link>
+          <Link href="/debates" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Debates</Link>
+          <Link href="/verify" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Verify</Link>
           <Link href="/propose" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Propose</Link>
-          <Link href="/governance" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Governance</Link>
           {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}
           {authenticated ? (
             <button className="btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
           ) : (
             <button className="btn" style={{ background: 'var(--accent)', color: 'white', border: 'none' }} onClick={handleSignIn}>Sign In</button>
           )}
-        </div>
+        </nav>
       </div>
     </header>
   );

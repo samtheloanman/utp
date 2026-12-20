@@ -32,4 +32,21 @@ describe('bills page', () => {
     const { getByText } = render(await BillsPage({}));
     expect(getByText('No bills have been stored yet.')).toBeTruthy();
   });
+
+  it('exposes a Show procedural toggle that passes includeProcedural=1', async () => {
+    listStoredBills.mockResolvedValue([]);
+    const { getByText } = render(await BillsPage({}));
+    const toggle = getByText('Show procedural') as HTMLAnchorElement;
+    expect(toggle.getAttribute('href')).toBe('/bills?includeProcedural=1');
+
+    const { getByText: getByTextIncluded } = render(
+      await BillsPage({ searchParams: Promise.resolve({ includeProcedural: '1' }) }),
+    );
+    expect(listStoredBills).toHaveBeenLastCalledWith(50, undefined, undefined, {
+      level: undefined,
+      q: undefined,
+      includeProcedural: true,
+    });
+    expect((getByTextIncluded('Hide procedural') as HTMLAnchorElement).getAttribute('href')).toBe('/bills');
+  });
 });
