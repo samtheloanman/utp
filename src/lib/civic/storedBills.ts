@@ -138,16 +138,17 @@ export async function listStoredBills(
     }
   }
 
+  const fetchLimit = filters?.includeProcedural ? limit : Math.min(limit * 4, 200);
   const { data, error } = await query
     .order('introduced_date', { ascending: false, nullsFirst: false })
     .order('updated_at', { ascending: false })
-    .limit(limit);
+    .limit(fetchLimit);
   if (error || !data) {
     readFailed('bills', error);
     return [];
   }
   const bills = (data as unknown as Row[]).map(toBill);
-  return filters?.includeProcedural ? bills : bills.filter((b) => !isProceduralBillTitle(b.title));
+  return filters?.includeProcedural ? bills : bills.filter((b) => !isProceduralBillTitle(b.title)).slice(0, limit);
 }
 
 /** Every stored jurisdiction, by name. */
