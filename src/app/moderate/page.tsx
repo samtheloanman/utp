@@ -1,5 +1,6 @@
 'use client';
 
+import { Volunteers } from './Volunteers';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TopBar } from '@/components/ui/Shared';
@@ -10,6 +11,7 @@ interface QueuedComment { id: string; proposal_id: string; body: string; status:
 
 /** Review queue for moderators. The database decides who is a moderator; this page only shows the result. */
 export default function ModeratePage() {
+  const [volunteers, showVolunteers] = useState(false);
   const router = useRouter();
   const [state, setState] = useState<'loading' | 'ready' | 'signin' | 'denied' | 'error'>('loading');
   const [proposals, setProposals] = useState<QueuedProposal[]>([]);
@@ -83,6 +85,11 @@ export default function ModeratePage() {
 
         {state === 'ready' && (
           <>
+            <div role="group" aria-label="Review category">
+              <button className="btn" aria-pressed={!volunteers} onClick={() => showVolunteers(false)}>Content</button>
+              <button className="btn" aria-pressed={volunteers} onClick={() => showVolunteers(true)}>Volunteers</button>
+            </div>
+            {volunteers ? <Volunteers /> : <>
             <section className="comments">
               <h2>Issues <span className="comments-count">{proposals.length}</span></h2>
               {proposals.length === 0 && <p className="comments-empty">Nothing waiting.</p>}
@@ -139,6 +146,7 @@ export default function ModeratePage() {
                 ))}
               </ul>
             </section>
+            </>}
           </>
         )}
       </main>
