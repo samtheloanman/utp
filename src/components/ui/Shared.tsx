@@ -355,6 +355,7 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
           <Link href="/debates" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Debates</Link>
           <Link href="/verify" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Verify</Link>
           <Link href="/propose" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Propose</Link>
+          <Link href="/get-involved" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Get involved</Link>
           {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}
           {authenticated ? (
             <button className="btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
