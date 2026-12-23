@@ -1,0 +1,151 @@
+{
+  "run_id": "utp-legislative-atlas-census-2026-12-23",
+  "generated_at_utc": "2026-12-23T10:54:40Z",
+  "repo_baseline_commit": "e4935eb",
+  "read_only_research_run": true,
+  "population_vintage": "Census Bureau PEP Vintage 2025 (POPESTIMATE2025)",
+  "ocd_division_ids_commit": "795b0ae04ad199e32a40e20037cc083109b58c8b",
+  "external_reference_inputs": {
+    "NST-EST2025-ALLDATA.csv": {
+      "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/totals/NST-EST2025-ALLDATA.csv",
+      "retrieved_at_utc": "2026-12-23T10:36:25Z",
+      "bytes": 53555,
+      "sha256": "92188e29cb0a67dcf95afa7d6c47359409782f086478b70ea4128eb70e223ca9"
+    },
+    "co-est2025-alldata.csv": {
+      "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/counties/totals/co-est2025-alldata.csv",
+      "retrieved_at_utc": "2026-12-23T10:36:25Z",
+      "bytes": 2071735,
+      "sha256": "4f5a499d851e2cb48fd7a5405e5a9235453a8a66933657aacd10df0e264f35d5"
+    },
+    "sub-est2025.csv": {
+      "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025.csv",
+      "retrieved_at_utc": "2026-12-23T10:36:26Z",
+      "bytes": 7464556,
+      "sha256": "e3508f5201465913476d4ddf91740f191f7977c9f2614a2a7e30b5fd22027934"
+    },
+    "ocd-country-us.csv": {
+      "url": "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/795b0ae04ad199e32a40e20037cc083109b58c8b/identifiers/country-us.csv",
+      "retrieved_at_utc": "2026-12-23T10:36:26Z",
+      "bytes": 21964847,
+      "sha256": "f1297a1d2dbe1f1b691a9ebeb0cff3808228a466d95b3d13336a4e55a9f53388"
+    }
+  },
+  "row_counts": {
+    "roster.jsonl": 269,
+    "crosswalk.jsonl": 269,
+    "bodies.jsonl": 42,
+    "endpoints.jsonl": 117,
+    "probes.jsonl": 117,
+    "status-rules.jsonl": 10,
+    "gaps.jsonl": 295
+  },
+  "reproducible_commands": [
+    "python3 docs/superpowers/specs/legislative-atlas/2026-12-23/scripts/build_roster.py",
+    "python3 docs/superpowers/specs/legislative-atlas/2026-12-23/scripts/run_probes.py",
+    "python3 docs/superpowers/specs/legislative-atlas/2026-12-23/scripts/generate_coverage.py",
+    "python3 docs/superpowers/specs/legislative-atlas/2026-12-23/scripts/validate_artifacts.py"
+  ],
+  "artifacts": {
+    "bodies.jsonl": {
+      "sha256": "6cddc47a2f52fc5b4f673aea62e6ca5586c5b58b69b5db3f393e75865a057ea1",
+      "bytes": 26079
+    },
+    "coverage.md": {
+      "sha256": "7e08c85bfc631344a32b4082da658933e52e3b7dad960ed3f38f75057a811fee",
+      "bytes": 22761
+    },
+    "crosswalk.jsonl": {
+      "sha256": "8672dfa197e6aaada98d49831492f8657574c216320930d88fd2b8263ca88397",
+      "bytes": 129348
+    },
+    "endpoints.jsonl": {
+      "sha256": "d64fdeac2d69962edbcd1007583159ad59d0f465bc3d677621fb9683f5b990cb",
+      "bytes": 149834
+    },
+    "expert-brief.md": {
+      "sha256": "16cae1a3fc5670dff5b08ff1bad7f5a89c978bc6e52fa76f7292e4c9d8b02549",
+      "bytes": 8796
+    },
+    "fixtures/federalregister_documents.sample.json": {
+      "sha256": "4e5944488cf5a1dd998bfc9c1bf8679ce3b56542d34447805049f1db32496ab2",
+      "bytes": 1347
+    },
+    "fixtures/govinfo_billstatus_119_listing.sample.json": {
+      "sha256": "4e1c1ed27a3a692649174022c9d6ae40eed976a845711538d3fbe0ea7cd6b9bf",
+      "bytes": 1317
+    },
+    "fixtures/legistar_lacounty_matters_metadata.sample.json": {
+      "sha256": "86953d89b293eb92ba2ef7c7300ecb01f8244c8ab1cb3975f07c6b67ae81f77f",
+      "bytes": 1046
+    },
+    "gaps.jsonl": {
+      "sha256": "0ce0aacb082e25897559dc7a753a98f130065defc3e027daffe7aab75847d0aa",
+      "bytes": 172442
+    },
+    "implementation.md": {
+      "sha256": "a46e85e44ddade0933bed6084158bf703e4a222add7c49ff222836b8a11e7bb5",
+      "bytes": 10678
+    },
+    "probes.jsonl": {
+      "sha256": "935bb087a50ecf76dcc50d325a66b227579706cd64f7bcdae1d3f61169f6bb81",
+      "bytes": 113321
+    },
+    "research.md": {
+      "sha256": "df4ec3085c6bdc75bd1be11b2c83bed6eea1f2add342e82c21ecb9f064192ec2",
+      "bytes": 6434
+    },
+    "roster.jsonl": {
+      "sha256": "378534f8d77b175abb7a5b5c9a293028cb729777002cc536be7fca9816462c21",
+      "bytes": 204299
+    },
+    "schemas/bodies.schema.json": {
+      "sha256": "6987914af0835aaa0b52a8004cbf91a5193ebd34f6a242597ab6941a9dc437c1",
+      "bytes": 1550
+    },
+    "schemas/crosswalk.schema.json": {
+      "sha256": "84af05aa5d248417716435679957afcd3dc8bc9055973f810a7d5b4af4ea1dcf",
+      "bytes": 1626
+    },
+    "schemas/endpoints.schema.json": {
+      "sha256": "c890d45627083e2ea6780cd41209ca3c354ace483202b53c6229defb3b570a58",
+      "bytes": 2843
+    },
+    "schemas/gaps.schema.json": {
+      "sha256": "d670156e20cb72a2b38346c2a8c108811ae490199a15a28af90a0c169194db06",
+      "bytes": 1295
+    },
+    "schemas/probes.schema.json": {
+      "sha256": "27d8bdc31f84e34fcdc26d3f29af7f80a734c3c6b8a18f392d8ae5d96d7fe62b",
+      "bytes": 2486
+    },
+    "schemas/roster.schema.json": {
+      "sha256": "6d7f080fb49432928ac86e191ebd194e0d929dc770255f1f4da3a3a08000111e",
+      "bytes": 2329
+    },
+    "schemas/status-rules.schema.json": {
+      "sha256": "f6934231541a0b9d4a94f590d2be5c1f278ec21dd521569febf9da1fc5f694c0",
+      "bytes": 1522
+    },
+    "scripts/build_roster.py": {
+      "sha256": "bb40ff9dfd6706945ec457840b8119140837f5f1a8245563ce883dc6abb9785c",
+      "bytes": 23882
+    },
+    "scripts/generate_coverage.py": {
+      "sha256": "36e3ec14cb213c31871e9c1ad8ae7e29d3046ed61c39aad61912368de58dd1b5",
+      "bytes": 20563
+    },
+    "scripts/run_probes.py": {
+      "sha256": "c844d94daec0725673fc613cdaa01f71e388e4e2b3ac3b9595d7fbce1c398a5f",
+      "bytes": 77507
+    },
+    "scripts/validate_artifacts.py": {
+      "sha256": "005bcbe0285ac9a19adff24f351c634c718e8dba13c9e2a81a1a4e6f7dbb0b79",
+      "bytes": 12784
+    },
+    "status-rules.jsonl": {
+      "sha256": "5cf964b11d88272eb229a741da1e626f274f5f6c6ddea0b10d56135f90695590",
+      "bytes": 6768
+    }
+  }
+}

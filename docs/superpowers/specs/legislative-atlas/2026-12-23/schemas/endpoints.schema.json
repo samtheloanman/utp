@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://utp.local/schemas/legislative-atlas/endpoints.schema.json",
+  "title": "Legislative Atlas Endpoint Record (PROMPT.md Minimum Contract)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "endpoint_id",
+    "source_id",
+    "body_ids",
+    "jurisdiction_ids",
+    "sessions",
+    "capability",
+    "publisher",
+    "platform",
+    "method",
+    "url_template",
+    "portal_url",
+    "clerk_url",
+    "docs_url",
+    "auth_mode",
+    "response_format",
+    "pagination",
+    "incremental_field",
+    "timezone",
+    "history_start",
+    "reuse_terms_url",
+    "access_mode",
+    "permitted_uses",
+    "unresolved_uses",
+    "latest_probe_id",
+    "null_reasons"
+  ],
+  "properties": {
+    "endpoint_id": { "type": "string", "minLength": 3 },
+    "source_id": { "type": "string", "minLength": 2 },
+    "body_ids": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "jurisdiction_ids": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "sessions": { "type": "array", "items": { "type": "string" } },
+    "capability": {
+      "type": "string",
+      "enum": [
+        "bills_list",
+        "bill_detail",
+        "bill_history",
+        "bill_text",
+        "bodies",
+        "events_calendar",
+        "bulk_status",
+        "bulk_text",
+        "bulk_database",
+        "openapi_schema",
+        "human_portal",
+        "adjacent_rulemaking"
+      ]
+    },
+    "publisher": { "type": "string", "minLength": 1 },
+    "platform": { "type": "string", "minLength": 1 },
+    "method": { "type": "string", "enum": ["GET", "HEAD"] },
+    "url_template": { "type": "string", "pattern": "^https://" },
+    "portal_url": { "type": ["string", "null"] },
+    "clerk_url": { "type": ["string", "null"] },
+    "docs_url": { "type": ["string", "null"] },
+    "auth_mode": {
+      "type": "string",
+      "enum": ["public_unauthenticated", "api_key_header", "api_key_query", "token_required", "unknown"]
+    },
+    "response_format": {
+      "type": "string",
+      "enum": ["application/json", "application/xml", "text/html", "application/zip", "unknown"]
+    },
+    "pagination": { "type": ["string", "null"] },
+    "incremental_field": { "type": ["string", "null"] },
+    "timezone": { "type": ["string", "null"] },
+    "history_start": { "type": ["string", "null"] },
+    "reuse_terms_url": { "type": ["string", "null"] },
+    "access_mode": {
+      "type": "string",
+      "enum": ["download", "metadata-plus-link", "link-only", "pending-review"]
+    },
+    "permitted_uses": { "type": "array", "items": { "type": "string" } },
+    "unresolved_uses": { "type": "array", "items": { "type": "string" } },
+    "latest_probe_id": { "type": "string", "minLength": 3 },
+    "null_reasons": { "type": "object" }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://utp.local/schemas/legislative-atlas/bodies.schema.json",
+  "title": "Legislative Atlas Body Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body_id",
+    "roster_id",
+    "ocd_id",
+    "name",
+    "level",
+    "chamber_structure",
+    "authority_url",
+    "clerk_url",
+    "timezone",
+    "platform",
+    "configured_in_utp",
+    "utp_source_slug",
+    "verification_status",
+    "notes"
+  ],
+  "properties": {
+    "body_id": { "type": "string", "minLength": 3 },
+    "roster_id": { "type": "string", "minLength": 3 },
+    "ocd_id": { "type": ["string", "null"] },
+    "name": { "type": "string", "minLength": 2 },
+    "level": { "type": "string", "enum": ["federal", "state", "county", "municipal"] },
+    "chamber_structure": {
+      "type": "string",
+      "enum": ["bicameral", "unicameral", "council", "board_of_supervisors", "commission", "executive_rulemaking", "unknown"]
+    },
+    "authority_url": { "type": ["string", "null"] },
+    "clerk_url": { "type": ["string", "null"] },
+    "timezone": { "type": ["string", "null"] },
+    "platform": { "type": "string", "minLength": 1 },
+    "configured_in_utp": { "type": "boolean" },
+    "utp_source_slug": { "type": ["string", "null"] },
+    "verification_status": {
+      "type": "string",
+      "enum": ["verified_live", "verified_auth_gated", "verified_stale_archived", "verified_link_only", "unverified_roster_only"]
+    },
+    "notes": { "type": ["string", "null"] }
+  }
+}

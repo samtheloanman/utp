@@ -1,0 +1,26 @@
+{
+  "count": 10000,
+  "sample": [
+    {
+      "document_number": "2026-26100",
+      "title": "Removal of Regulations Relating to the Irish Peace Process Cultural Exchange and Training Program",
+      "type": "Rule",
+      "publication_date": "2026-12-22",
+      "html_url": "https://www.federalregister.gov/documents/2026/12/22/2026-26100/removal-of-regulations-relating-to-the-irish-peace-process-cultural-exchange-and-training-program"
+    },
+    {
+      "document_number": "2026-26085",
+      "title": "Home Mortgage Disclosure (Regulation C) Adjustment to Asset-Size Exemption Threshold",
+      "type": "Rule",
+      "publication_date": "2026-12-22",
+      "html_url": "https://www.federalregister.gov/documents/2026/12/22/2026-26085/home-mortgage-disclosure-regulation-c-adjustment-to-asset-size-exemption-threshold"
+    },
+    {
+      "document_number": "2026-26084",
+      "title": "Safety Management Safety Data, Designating Certain Safety Management System (SMS) Related Reports, Data, and Information Protected From Public Disclosure When Voluntarily Submitted to FAA",
+      "type": "Proposed Rule",
+      "publication_date": "2026-12-22",
+      "html_url": "https://www.federalregister.gov/documents/2026/12/22/2026-26084/safety-management-safety-data-designating-certain-safety-management-system-sms-related-reports-data"
+    }
+  ]
+}

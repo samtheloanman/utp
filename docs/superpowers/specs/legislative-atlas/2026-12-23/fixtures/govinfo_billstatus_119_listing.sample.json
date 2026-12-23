@@ -1,0 +1,46 @@
+{
+  "title": null,
+  "file_count": 8,
+  "sample_files": [
+    {
+      "displayLabel": "hr",
+      "folder": true,
+      "formattedLastModifiedTime": "23-Dec-2026 10:48",
+      "justFileName": "hr",
+      "link": "https://www.govinfo.gov/bulkdata/json/BILLSTATUS/119/hr",
+      "name": "hr"
+    },
+    {
+      "displayLabel": "hjres",
+      "folder": true,
+      "formattedLastModifiedTime": "23-Dec-2026 06:13",
+      "justFileName": "hjres",
+      "link": "https://www.govinfo.gov/bulkdata/json/BILLSTATUS/119/hjres",
+      "name": "hjres"
+    },
+    {
+      "displayLabel": "hres",
+      "folder": true,
+      "formattedLastModifiedTime": "23-Dec-2026 09:31",
+      "justFileName": "hres",
+      "link": "https://www.govinfo.gov/bulkdata/json/BILLSTATUS/119/hres",
+      "name": "hres"
+    },
+    {
+      "displayLabel": "hconres",
+      "folder": true,
+      "formattedLastModifiedTime": "23-Dec-2026 09:06",
+      "justFileName": "hconres",
+      "link": "https://www.govinfo.gov/bulkdata/json/BILLSTATUS/119/hconres",
+      "name": "hconres"
+    },
+    {
+      "displayLabel": "sconres",
+      "folder": true,
+      "formattedLastModifiedTime": "19-Dec-2026 17:31",
+      "justFileName": "sconres",
+      "link": "https://www.govinfo.gov/bulkdata/json/BILLSTATUS/119/sconres",
+      "name": "sconres"
+    }
+  ]
+}
