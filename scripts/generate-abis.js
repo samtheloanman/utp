@@ -16,6 +16,7 @@ const contractNames = [
     'Treasury',
     'UTPToken',
     'UBTC',
+    'HumanPass',
     'GovernancePlugin',
     'UtPTimelock',
     'PluginRegistry',
