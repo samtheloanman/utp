@@ -73,6 +73,8 @@ describe("RewardsDistributor", function () {
             await claim(alice, second, 0, e(3));
             expect(await token.balanceOf(alice.address)).to.equal(e(5));
             expect(await dist.earned(ids[0])).to.equal(e(5));
+            await expect(token.connect(alice).transfer(bob.address, 1n))
+                .to.be.revertedWithCustomError(token, "TransfersLocked");
             expect(await token.transfersUnlocked()).to.equal(false);
         });
 
