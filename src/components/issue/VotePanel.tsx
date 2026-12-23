@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { Issue } from '@/lib/data';
 import { Icon } from '@/components/ui/icons';
 import { DataStatusBadge } from '@/components/ui/DataStatusBadge';
+import { VoteSurfaceBadge } from '@/components/ballot/AnonymousOpinionBox';
 import { createClient } from '@/lib/supabaseAuth/client';
 
 export type VoteTarget = Pick<Issue, 'id' | 'for' | 'against' | 'unsure'> & { isSample?: boolean };
@@ -54,7 +55,12 @@ export function VotePanel({ issue, returnPath }: { issue: VoteTarget; returnPath
       });
       if (!res.ok) {
         let msg = res.status === 401 ? 'Please sign in again to vote.' : 'Your vote could not be recorded.';
-        try { const b = await res.json(); if (b?.message && res.status !== 401) msg = b.message; } catch {}
+        try {
+          const b = await res.json();
+          if (b?.message && res.status !== 401) msg = b.message;
+        } catch (parseErr) {
+          console.error('Failed to parse vote error response', parseErr);
+        }
         setError(msg);
         return;
       }
@@ -69,7 +75,10 @@ export function VotePanel({ issue, returnPath }: { issue: VoteTarget; returnPath
 
   return (
     <div className="panel panel-pad votecard">
-      <h3 className="panel-title">Cast your voice</h3>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <h3 className="panel-title">Cast your voice</h3>
+        <VoteSurfaceBadge surface="opinion" />
+      </div>
       <p className="panel-sub">Civic test vote · signed-in account</p>
       {sample && <p className="signin-note"><DataStatusBadge status="sample" /></p>}
       <div className="vopts">
