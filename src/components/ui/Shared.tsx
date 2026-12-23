@@ -167,6 +167,8 @@ export function IssueCard({ issue, vote, onVote, onOpen }: { issue: Issue, vote:
   );
 }
 
+import type { IssueAnalysis } from '@/lib/civic/issueAnalysis';
+
 export interface BallotOption {
   id: string;
   option_key: string;
@@ -184,6 +186,7 @@ export interface Ballot {
   cohort_totals: Record<string, number>;
   created_at: string;
   closes_at: string | null;
+  ai_analysis?: IssueAnalysis | null;
 }
 
 export function BallotCard({
