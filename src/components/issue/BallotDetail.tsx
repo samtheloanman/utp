@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AnonymousOpinionBox, VoteSurfaceBadge } from '@/components/ballot/AnonymousOpinionBox';
 import { useRouter } from 'next/navigation';
 import { TopBar, fmt, type Ballot } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
@@ -65,7 +66,12 @@ export function BallotDetail({ id }: { id: string }) {
         {ballot && (
           <>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0 }}>{ballot.title}</h1>
+              <div>
+                <div style={{ marginBottom: 8 }}>
+                  <VoteSurfaceBadge surface="opinion" />
+                </div>
+                <h1 style={{ margin: 0 }}>{ballot.title}</h1>
+              </div>
               <ShareButton issueId={ballot.id} title={ballot.title} />
             </div>
             {ballot.description && <p className="lede">{ballot.description}</p>}
@@ -105,6 +111,12 @@ export function BallotDetail({ id }: { id: string }) {
                 );
               })}
             </div>
+
+            <AnonymousOpinionBox
+              ballotKey={ballot.id}
+              options={ballot.options.map((o) => ({ key: o.option_key, label: o.option_text }))}
+              isClosed={Boolean(ballot.closes_at && new Date(ballot.closes_at).getTime() <= Date.now())}
+            />
 
             {ballot.closes_at && (
               <p className="deadline"><Icon name="clock" size={13} stroke={1.9} /> Closes {new Date(ballot.closes_at).toLocaleDateString()}</p>

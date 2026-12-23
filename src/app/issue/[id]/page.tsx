@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { AnonymousOpinionBox } from '@/components/ballot/AnonymousOpinionBox';
 import { ISSUES, Issue, makeActivity } from '@/lib/data';
 import { scaleMeta, Media, SentimentBar, TrendChart, TopBar, fmt } from '@/components/ui/Shared';
 import { Icon, Flag } from '@/components/ui/icons';
@@ -269,6 +270,7 @@ function DetailView() {
 
           <aside className="detail-side">
             <VotePanel issue={issue} />
+            <AnonymousOpinionBox ballotKey={issue.id} />
             <SourcesWidget issue={issue} />
             <ActivityWidget issue={issue} />
             <RelatedWidget issues={related} onOpen={(id) => router.push('/issue/' + id)} />
