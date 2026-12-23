@@ -1,21 +1,40 @@
 /**
- * "Uniting The People" DAO relaunch deployment (spec 2026-12-06, step A), shared by
+ * "Uniting The People" DAO relaunch deployment (spec 2026-12-06, steps A and B), shared by
  * scripts/deploy-relaunch.cjs and the test suite so tests exercise the wiring that ships.
  *
  * Deploys: DAO, UtPTimelock, HumanPass, ProposerGate, GovernancePlugin (votes = HumanPass),
- * Treasury, PluginRegistry, AppConfig, UTPGenesisToken.
- * The rewards distributor, contributor vault and liquidity vault are step B contracts: their
- * addresses are required parameters here and are never defaulted.
+ * Treasury, PluginRegistry, AppConfig, RewardsDistributor, ContributorVault, LiquidityVault,
+ * UTPGenesisToken. The buckets deploy before the token and are then bound to it once (3.4).
+ * The reputation source of the ProposerGate stays unset until a DAO proposal sets it.
  * Permission state is the same as the governance core (see deploy-core.cjs, wireCore).
  */
 const { wireCore, ZERO } = require("./deploy-core.cjs");
 
-const REQUIRED = ["attestor", "rewardsDistributor", "contributorVault", "liquidityVault", "stewardExpiry"];
+const REQUIRED = ["attestor", "rootPoster", "maxPerClaim", "stewardExpiry"];
 
 function requireParams(p) {
   const missing = REQUIRED.filter((k) => !p[k] || p[k] === ZERO);
   if (missing.length) throw new Error(`deployRelaunch: missing required params: ${missing.join(", ")}`);
   if (!p.stewards.length) throw new Error("deployRelaunch: at least one steward is required, otherwise nobody can propose");
+}
+
+/** Deploys the three bucket contracts and the token, then binds each bucket to the token. */
+async function deployBuckets({ deploy, send }, p, addresses) {
+  const tlAddr = addresses.UtPTimelock;
+  const distributor = await deploy("RewardsDistributor", [
+    tlAddr, p.guardian, p.rootPoster, addresses.HumanPass, p.maxPerClaim,
+  ]);
+  const contributorVault = await deploy("ContributorVault", [tlAddr]);
+  const liquidityVault = await deploy("LiquidityVault", [tlAddr]);
+  const token = await deploy("UTPGenesisToken", [
+    tlAddr, addresses.RewardsDistributor, addresses.Treasury,
+    addresses.ContributorVault, addresses.LiquidityVault,
+  ]);
+  const buckets = { distributor, contributorVault, liquidityVault };
+  for (const [label, bucket] of Object.entries(buckets)) {
+    await send(`${label}: set token`, bucket.setToken(addresses.UTPGenesisToken));
+  }
+  return { ...buckets, token };
 }
 
 async function deployRelaunch(ethers, deployer, params, logger) {
@@ -73,20 +92,43 @@ async function deployRelaunch(ethers, deployer, params, logger) {
   const treasury = await deploy("Treasury", [daoAddr]);
   const registry = await deploy("PluginRegistry", [daoAddr]);
   const appConfig = await deploy("AppConfig", [tlAddr]);
-  const token = await deploy("UTPGenesisToken", [
-    tlAddr, p.rewardsDistributor, deployed.Treasury, p.contributorVault, p.liquidityVault,
-  ]);
+  const buckets = await deployBuckets({ deploy, send }, p, deployed);
 
   await wireCore({ dao, timelock, governance, registry }, deployer, p.guardian, send, logger);
 
   return {
     addresses: deployed,
     params: p,
-    contracts: { dao, timelock, pass, gate, governance, treasury, registry, appConfig, token },
+    contracts: { dao, timelock, pass, gate, governance, treasury, registry, appConfig, ...buckets },
   };
 }
 
 /** Relaunch-specific invariants, on top of verifyCore. Throws on any violation. */
+async function bucketChecks(r) {
+  const { token, distributor, contributorVault, liquidityVault } = r.contracts;
+  const a = r.addresses;
+  const same = (x, y) => x.toLowerCase() === y.toLowerCase();
+  const checks = [];
+  for (const [label, bucket, share] of [
+    ["rewards", distributor, "REWARDS_BUCKET"],
+    ["contributor", contributorVault, "CONTRIBUTOR_BUCKET"],
+    ["liquidity", liquidityVault, "LIQUIDITY_BUCKET"],
+  ]) {
+    checks.push(
+      [`${label} bucket funded`, (await token.balanceOf(await bucket.getAddress())) === (await token[share]())],
+      [`${label} bucket bound to the token`, same(await bucket.token(), a.UTPGenesisToken)],
+      [`${label} bucket owned by timelock`, same(await bucket.timelock(), a.UtPTimelock)],
+    );
+  }
+  checks.push(
+    ["rewards claims need a HumanPass", same(await distributor.pass(), a.HumanPass)],
+    ["rewards root poster set", same(await distributor.poster(), r.params.rootPoster)],
+    ["rewards guardian set", same(await distributor.guardian(), r.params.guardian)],
+    ["rewards per-claim maximum set", (await distributor.maxPerClaim()) === BigInt(r.params.maxPerClaim)],
+  );
+  return checks;
+}
+
 async function verifyRelaunch(r, logger) {
   const { timelock, pass, gate, governance, token } = r.contracts;
   const a = r.addresses;
@@ -102,7 +144,7 @@ async function verifyRelaunch(r, logger) {
     ["token transfers locked", (await token.transfersUnlocked()) === false],
     ["token supply is 1B", (await token.totalSupply()) === (await token.TOTAL_SUPPLY())],
     ["treasury bucket funded", (await token.balanceOf(a.Treasury)) === (await token.TREASURY_BUCKET())],
-    ["rewards bucket funded", (await token.balanceOf(r.params.rewardsDistributor)) === (await token.REWARDS_BUCKET())],
+    ...(await bucketChecks(r)),
   ];
   const failed = checks.filter(([, ok]) => !ok);
   for (const [label, ok] of checks) if (logger) logger(`  ${ok ? "✔" : "✘"} ${label}`);
