@@ -2,12 +2,22 @@ import { NextResponse } from 'next/server';
 import { streamText, convertToModelMessages, type UIMessage } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { guardRequest } from '@/lib/edgeGuard';
+import { requireUser } from '@/lib/supabaseAuth/requireUser';
 import { ISSUES } from '@/lib/data';
 import { getSeededIssueAnalysis } from '@/lib/civic/issueAnalysis';
 import { sanitizePlainText } from '@/app/api/debate/sanitize';
 import { ANON_DAILY_LIMIT, AUTH_DAILY_LIMIT, checkDailyQuota } from './quota';
 
 const MAX_MESSAGES = 30;
+
+async function resolveAuthenticatedUserId(req: Request): Promise<string | null> {
+  try {
+    const auth = await requireUser(req);
+    return 'user' in auth ? auth.user.id : null;
+  } catch {
+    return null;
+  }
+}
 
 function getClientIp(req: Request): string {
   const fwd = req.headers.get('x-forwarded-for');
@@ -58,15 +68,15 @@ export async function POST(req: Request) {
   const blocked = await guardRequest(req, 'chat');
   if (blocked) return blocked;
 
-  const authHeader = req.headers.get('authorization') || '';
-  const hasBearer = authHeader.startsWith('Bearer ') && authHeader.length > 20;
-  const limit = hasBearer ? AUTH_DAILY_LIMIT : ANON_DAILY_LIMIT;
-  const quotaKey = hasBearer ? `auth:${authHeader.slice(7, 39)}` : `anon:${getClientIp(req)}`;
+  const userId = await resolveAuthenticatedUserId(req);
+  const isAuthenticated = userId !== null;
+  const limit = isAuthenticated ? AUTH_DAILY_LIMIT : ANON_DAILY_LIMIT;
+  const quotaKey = isAuthenticated ? `auth:${userId}` : `anon:${getClientIp(req)}`;
   const quota = checkDailyQuota(quotaKey, limit);
   if (!quota.allowed) {
     return NextResponse.json(
       {
-        error: hasBearer
+        error: isAuthenticated
           ? 'Daily Civic Chat limit reached. Please try again tomorrow.'
           : 'Anonymous daily limit (10 messages/day) reached. Sign in for a higher limit.',
       },
