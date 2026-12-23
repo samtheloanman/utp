@@ -163,6 +163,13 @@ describe('/governance Server Component & GovernanceClient UI', () => {
     expect(screen.getByTestId('empty-proposals-state')).toHaveTextContent(
       'No synthetic or placeholder proposals are shown'
     );
+    expect(screen.getByTestId('humanpass-enrol-banner')).toHaveTextContent(
+      'Alpha HumanPass Enrolment'
+    );
+    expect(screen.getByRole('link', { name: /Enrol for HumanPass/i })).toHaveAttribute(
+      'href',
+      '/enrol'
+    );
     expect(screen.getByTestId('delegate-button')).toBeDisabled();
     expect(screen.getByTestId('propose-button')).toBeDisabled();
   });
