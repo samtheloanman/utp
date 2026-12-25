@@ -8,6 +8,8 @@ import gsap from 'gsap';
 import { useBallotVoting } from '@/lib/useBallotVoting';
 import { SignInModal } from '@/components/auth/SignInModal';
 import { CommunityFeed } from '@/components/issue/CommunityFeed';
+import { FrontierLaunchpad } from '@/components/civic/FrontierLaunchpad';
+import { LeftRightMeter } from '@/components/civic/LeftRightMeter';
 
 export default function FeedView() {
   const [ballots, setBallots] = useState<Ballot[]>([]);
@@ -137,6 +139,8 @@ export default function FeedView() {
           </>
         )}
 
+        <FrontierLaunchpad />
+        <LeftRightMeter />
         {!loading && <CommunityFeed />}
 
         {loading && (

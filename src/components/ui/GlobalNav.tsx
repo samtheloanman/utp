@@ -11,6 +11,7 @@ export function GlobalNav() {
     pathname.startsWith('/embed/') ||
     pathname === '/how-it-works' ||
     pathname === '/moderate' ||
+    pathname === '/deck' ||
     pathname.startsWith('/issue/')
   ) {
     return null;

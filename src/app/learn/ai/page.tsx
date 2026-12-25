@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { AiLegislationExplorer } from '@/components/civic/AiLegislationExplorer';
 import styles from '../learn.module.css';
 
 export const metadata: Metadata = {
@@ -84,6 +85,8 @@ export default function LearnAiPage() {
             </Link>
           </div>
         </section>
+
+        <AiLegislationExplorer />
       </article>
     </main>
   );

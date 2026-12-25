@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { DebateArenaClient } from '@/components/civic/DebateArenaClient';
 import { CURATED_TALKS, type CuratedTalk } from './data';
 import styles from './debates.module.css';
 
@@ -31,13 +32,15 @@ export default function DebatesPage() {
         </Link>
 
         <header className={styles.hero}>
-          <span className={styles.eyebrow}>Curated Expert Debates</span>
+          <span className={styles.eyebrow}>Curated Expert Debates &amp; Civic Debate Floor</span>
           <h1 className={styles.title}>Hear the strongest case on each side</h1>
           <p className={styles.lede}>
-            Public talks from researchers, economists, and policy practitioners — explicitly
-            labeled by perspective and paired with live off-chain sentiment ballots.
+            Host structured policy debates with mandatory primary citations, measure before-and-after
+            persuasion shifts, and explore curated public talks paired with off-chain sentiment ballots.
           </p>
         </header>
+
+        <DebateArenaClient />
 
         {TOPICS.map((topic) => {
           const talks = CURATED_TALKS.filter((t) => t.topic === topic.name);

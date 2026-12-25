@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Seed 11 Priority Topic data_poll ballots with custom options.
+ * Seed 15 Priority Topic data_poll ballots with custom options (including all 4 flagship key-issue ballots).
  * Run with: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/seed-priority-ballots.ts
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { SEEDED_PRIORITY_BALLOTS } from '../src/data/priorityBallots';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -18,7 +19,41 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const BALLOTS = [
+interface SeedBallotOptionInput {
+  id?: string;
+  option_key: string;
+  option_text: string;
+  sort_order: number;
+}
+
+interface SeedBallotInput {
+  id?: string;
+  title: string;
+  description: string;
+  category: string;
+  opens_at?: string;
+  created_at?: string;
+  options: readonly SeedBallotOptionInput[];
+}
+
+const FLAGSHIP_BALLOTS: readonly SeedBallotInput[] = SEEDED_PRIORITY_BALLOTS.map((b) => ({
+  id: b.id,
+  title: b.title,
+  description: b.description,
+  category: b.category,
+  opens_at: '2026-01-01T00:00:00.000Z',
+  created_at: b.created_at,
+  options: b.options.map((o) => ({
+    id: o.id,
+    option_key: o.option_key,
+    option_text: o.option_text,
+    sort_order: o.sort_order,
+  })),
+}));
+
+const BALLOTS: readonly SeedBallotInput[] = [
+  ...FLAGSHIP_BALLOTS,
+
   // AI (2)
   {
     title: 'Create an international AI safety body with binding authority over frontier models?',
@@ -152,18 +187,26 @@ const BALLOTS = [
 ];
 
 async function seed() {
-  console.log('Seeding 11 priority ballots...');
+  console.log(`Seeding ${BALLOTS.length} priority ballots...`);
 
   for (const ballot of BALLOTS) {
-    // Check if already exists by title
-    const { data: existing } = await supabase
+    // Check if already exists by deterministic id or matching title (.limit(1) avoids PGRST116 on 0 or >1 rows)
+    const existingByTitle = await supabase
       .from('civic_proposals')
       .select('id')
       .eq('title', ballot.title)
       .eq('kind', 'data_poll')
-      .single();
+      .limit(1);
 
-    if (existing) {
+    const existingById = ballot.id
+      ? await supabase
+          .from('civic_proposals')
+          .select('id')
+          .eq('id', ballot.id)
+          .limit(1)
+      : { data: null };
+
+    if ((existingByTitle.data && existingByTitle.data.length > 0) || (existingById.data && existingById.data.length > 0)) {
       console.log(`  ✓ Already exists: ${ballot.title.slice(0, 60)}...`);
       continue;
     }
@@ -171,12 +214,15 @@ async function seed() {
     const { data: proposal, error: propError } = await supabase
       .from('civic_proposals')
       .insert({
+        ...(ballot.id ? { id: ballot.id } : {}),
         title: ballot.title,
         description: ballot.description,
         category: ballot.category,
         kind: 'data_poll',
         status: 'active',
         proposer_id: null, // System-seeded
+        ...(ballot.opens_at ? { opens_at: ballot.opens_at } : {}),
+        ...(ballot.created_at ? { created_at: ballot.created_at } : {}),
       })
       .select('id')
       .single();
@@ -187,6 +233,7 @@ async function seed() {
     }
 
     const options = ballot.options.map((o) => ({
+      ...(o.id ? { id: o.id } : {}),
       proposal_id: proposal.id,
       option_key: o.option_key,
       option_text: o.option_text,

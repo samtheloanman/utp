@@ -84,6 +84,10 @@ export default async function BillsPage({ searchParams }: PageProps) {
           <Link href="/coverage" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
             see which places are covered
           </Link>
+          {' · '}
+          <Link href="/audit" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
+            scan bills for omnibus riders &amp; procurement fraud risks
+          </Link>
           .
         </p>
       </header>

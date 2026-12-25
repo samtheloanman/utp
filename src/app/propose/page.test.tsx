@@ -67,4 +67,28 @@ describe('propose page', () => {
     fireEvent.click(getByText('Submit proposal'));
     expect((await findByRole('alert')).textContent).toBe('This article has already been proposed');
   });
+
+  it('prefills Why it matters description when linked from /audit clean-bill promotion', async () => {
+    m.params = new URLSearchParams({
+      title: 'Open Competitive Procurement Act',
+      sourceUrl: 'https://www.gao.gov/fraud-and-improper-payments',
+      description: 'Requires open competitive bidding and beneficial-ownership disclosure.',
+    });
+    fetchMock.mockResolvedValueOnce(json(200, { proposals: [] }));
+    const { findByText, getByLabelText } = render(<ProposePage />);
+    await findByText('No proposals yet.');
+    expect((getByLabelText('Why it matters') as HTMLTextAreaElement).value).toBe(
+      'Requires open competitive bidding and beneficial-ownership disclosure.',
+    );
+  });
+
+  it('caps prefilled query titles at 200 characters to match POST /api/propose MAX_TITLE', async () => {
+    m.params = new URLSearchParams({
+      title: 'A'.repeat(245),
+    });
+    fetchMock.mockResolvedValueOnce(json(200, { proposals: [] }));
+    const { findByText, getByLabelText } = render(<ProposePage />);
+    await findByText('No proposals yet.');
+    expect((getByLabelText('Title') as HTMLInputElement).value).toHaveLength(200);
+  });
 });
