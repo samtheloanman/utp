@@ -15,8 +15,16 @@ const EXPLAINERS = [
     category: 'Technology & Governance',
     title: 'AI Governance & Frontier Safety',
     summary:
-      'What frontier AI models can do today, where labor and safety risks concentrate, and the main policy proposals on the table.',
-    readTime: '4 min read',
+      'Full breakdown of existing AI laws (EU AI Act, US NIST & State Statutes, CoE CETS 225, OECD, China CAC), cross-jurisdiction relationships, and Citizen Blueprint.',
+    readTime: '6 min read',
+  },
+  {
+    href: '/learn/bitcoin',
+    category: 'Bitcoin L2 & Post-Quantum Cryptography',
+    title: 'Bitcoin Layer-2, Post-Quantum Encryption & Hash-Power Resilience',
+    summary:
+      'Rootstock Chain 31 deployment status, NIST FIPS 204/205 post-quantum migration, UTXO Shor diagnostic, and AutoResearch verification comparator.',
+    readTime: '6 min read',
   },
   {
     href: '/learn/cost-of-living',

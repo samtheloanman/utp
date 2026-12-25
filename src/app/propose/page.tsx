@@ -96,6 +96,14 @@ function ProposeForm() {
 
   return (
     <div style={{ padding: '2rem', maxWidth: 720, margin: '0 auto' }}>
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.75rem', fontSize: '0.88rem' }}>
+        <Link href="/" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
+          ← Civic Hub
+        </Link>
+        <Link href="/audit" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
+          Browse People’s Charter Clean Legislation Templates →
+        </Link>
+      </div>
       <h1 style={{ fontSize: '2rem', fontWeight: 'bold', marginBottom: '0.5rem' }}>Propose an action</h1>
       <p>Put an issue in front of the community. Link the bill or article it is about so others can check it.</p>
       {signedIn === false && (

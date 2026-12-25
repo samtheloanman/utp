@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BITCOIN_L2_DEPLOYMENT,
+  classifyUtxoQuantumExposure,
+  evaluateBitcoinProtocols,
+} from './bitcoinAutoresearch';
+
+describe('Bitcoin L2 deployment telemetry, PQE exposure, and AutoResearch scorer', () => {
+  it('exposes verified Rootstock Testnet (Chain 31) contract telemetry without claiming Mainnet is live', () => {
+    expect(BITCOIN_L2_DEPLOYMENT.chainId).toBe(31);
+    expect(BITCOIN_L2_DEPLOYMENT.mainnetLive).toBe(false);
+    expect(BITCOIN_L2_DEPLOYMENT.contracts.DAO).toBe('0xda0839a871c0D882669a689ad847562f9Bc0cfE4');
+    expect(BITCOIN_L2_DEPLOYMENT.contracts.GovernancePlugin).toBe(
+      '0x0437E78E9217DA39C4e8c1a36fDCE45A746a948F',
+    );
+    expect(BITCOIN_L2_DEPLOYMENT.contracts.VoteAnchor).toBe(
+      '0x6aC26Fe5F1e5802203431366E0F9F8e39026e703',
+    );
+    expect(BITCOIN_L2_DEPLOYMENT.mainnetGates.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('classifies UTXO quantum vulnerability accurately across script types and key-reuse states', () => {
+    const p2pk = classifyUtxoQuantumExposure('p2pk', true);
+    expect(p2pk.riskLevel).toBe('critical');
+    expect(p2pk.shorExposedAtRest).toBe(true);
+
+    const taproot = classifyUtxoQuantumExposure('p2tr', false);
+    expect(taproot.riskLevel).toBe('high');
+    expect(taproot.shorExposedAtRest).toBe(true);
+
+    const freshSegwit = classifyUtxoQuantumExposure('p2wpkh', false);
+    expect(freshSegwit.riskLevel).toBe('moderate-transit');
+    expect(freshSegwit.shorExposedAtRest).toBe(false);
+
+    const reusedSegwit = classifyUtxoQuantumExposure('p2wpkh', true);
+    expect(reusedSegwit.riskLevel).toBe('critical');
+    expect(reusedSegwit.shorExposedAtRest).toBe(true);
+
+    const hybridVault = classifyUtxoQuantumExposure('pq-hybrid-vault', false);
+    expect(hybridVault.riskLevel).toBe('quantum-hardened');
+    expect(hybridVault.shorExposedAtRest).toBe(false);
+  });
+
+  it('handles zero, negative, and extreme threat weights without NaN and shifts protocol rankings', () => {
+    const zeroResult = evaluateBitcoinProtocols({
+      quantumUrgency: 0,
+      hashPowerResilience: 0,
+      bandwidthEfficiency: 0,
+      migrationReadiness: 0,
+    });
+    expect(zeroResult.ranked.length).toBeGreaterThanOrEqual(4);
+    for (const item of zeroResult.ranked) {
+      expect(Number.isFinite(item.weightedScore)).toBe(true);
+      expect(item.weightedScore).toBeGreaterThanOrEqual(0);
+      expect(item.weightedScore).toBeLessThanOrEqual(100);
+    }
+
+    const quantumMax = evaluateBitcoinProtocols({
+      quantumUrgency: 100,
+      hashPowerResilience: 5,
+      bandwidthEfficiency: 5,
+      migrationReadiness: 10,
+    });
+    expect(quantumMax.recommended.nistStandards.length).toBeGreaterThan(0);
+    expect(quantumMax.ranked[0].weightedScore).toBeGreaterThanOrEqual(
+      quantumMax.ranked[1].weightedScore,
+    );
+
+    const clamped = evaluateBitcoinProtocols({
+      quantumUrgency: -50,
+      hashPowerResilience: 999,
+      bandwidthEfficiency: Number.NaN,
+      migrationReadiness: 50,
+    });
+    expect(Number.isFinite(clamped.recommended.weightedScore)).toBe(true);
+  });
+});

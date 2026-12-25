@@ -158,9 +158,12 @@ export default async function BillPage({ params }: PageProps) {
         </section>
       ) : null}
 
-      <p style={{ marginTop: '1.5rem' }}>
+      <p style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
         <Link href={proposeHref} style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
           Propose action on this bill
+        </Link>
+        <Link href="/audit" style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>
+          Audit bill text for fraud &amp; rider risks
         </Link>
       </p>
     </article>
