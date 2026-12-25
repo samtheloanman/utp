@@ -74,4 +74,41 @@ describe('Bitcoin L2 deployment telemetry, PQE exposure, and AutoResearch scorer
     });
     expect(Number.isFinite(clamped.recommended.weightedScore)).toBe(true);
   });
+
+  it('synthesizes a structured 4-phase execution roadmap covering L2 completion, PQE transition, hash-power verification, and Chain 30 Mainnet cutover', () => {
+    const quantumHeavy = evaluateBitcoinProtocols({
+      quantumUrgency: 85,
+      hashPowerResilience: 15,
+      bandwidthEfficiency: 20,
+      migrationReadiness: 15,
+    });
+
+    expect(quantumHeavy.executionRoadmap).toHaveLength(4);
+    expect(quantumHeavy.executionRoadmap.map((p) => p.focusArea)).toEqual([
+      'l2-deployment',
+      'pqe-transition',
+      'hashpower-verification',
+      'mainnet-cutover',
+    ]);
+    for (const phase of quantumHeavy.executionRoadmap) {
+      expect(phase.deliverables.length).toBeGreaterThanOrEqual(3);
+      expect(phase.verificationGate.length).toBeGreaterThan(15);
+      expect(phase.targetContractsOrLayers.length).toBeGreaterThan(0);
+    }
+
+    const pqePhase = quantumHeavy.executionRoadmap.find((p) => p.focusArea === 'pqe-transition')!;
+    expect(pqePhase.priorityTrack).toBe('immediate-priority');
+
+    const hashHeavy = evaluateBitcoinProtocols({
+      quantumUrgency: 10,
+      hashPowerResilience: 90,
+      bandwidthEfficiency: 10,
+      migrationReadiness: 10,
+    });
+    const hashPhase = hashHeavy.executionRoadmap.find(
+      (p) => p.focusArea === 'hashpower-verification',
+    )!;
+    expect(hashPhase.priorityTrack).toBe('immediate-priority');
+    expect(hashPhase.deliverables.join(' ')).toMatch(/Stratum V2|STARK|AuxPoW/i);
+  });
 });

@@ -48,4 +48,39 @@ describe('/audit Legislative Fraud, Corruption & Clean Promotion page', () => {
       screen.getByText(/72-Hour Public Machine-Readable Diff & Single-Subject Appropriations Standard/i),
     ).toBeInTheDocument();
   });
+
+  it('prefills and immediately audits a stored bill from URL query parameters instead of loading S.B. 104', async () => {
+    const qs = new URLSearchParams({
+      billNumber: 'H.R. 7420',
+      title: 'Emergency Sole-Source IT Modernization Rider Act',
+      jurisdiction: 'US Federal',
+      sourceUrl: 'https://www.congress.gov/bill/119th-congress/house-bill/7420',
+      billText:
+        'Notwithstanding any other provision of law, competitive bidding requirements are waived for sole-source IT contracts with no CBO fiscal cost estimate.',
+    });
+    window.history.replaceState({}, '', `/audit?${qs.toString()}`);
+
+    try {
+      render(<AuditPage />);
+
+      expect((screen.getByLabelText(/Bill Number/i) as HTMLInputElement).value).toBe('H.R. 7420');
+      expect((screen.getByLabelText(/Bill Title/i) as HTMLInputElement).value).toBe(
+        'Emergency Sole-Source IT Modernization Rider Act',
+      );
+      expect((screen.getByLabelText(/Jurisdiction/i) as HTMLInputElement).value).toBe('US Federal');
+      expect((screen.getByLabelText(/Official Source URL/i) as HTMLInputElement).value).toBe(
+        'https://www.congress.gov/bill/119th-congress/house-bill/7420',
+      );
+
+      await waitFor(() => {
+        expect(
+          screen.getByRole('heading', { name: /Emergency Sole-Source IT Modernization Rider Act/i }),
+        ).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/S\.B\. 104/i)).not.toBeInTheDocument();
+      expect(screen.getByText(/No-Bid \/ Sole-Source Procurement Waiver/i)).toBeInTheDocument();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
 });

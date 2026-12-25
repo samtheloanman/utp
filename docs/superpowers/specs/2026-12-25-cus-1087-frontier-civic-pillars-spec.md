@@ -37,19 +37,21 @@ Strict one-way module layering (`docs/CODING_STANDARDS.md`):
 2. **Bitcoin Layer-2, Post-Quantum Encryption (PQE) Transition & AutoResearch (`/learn/bitcoin`, `/api/autoresearch/bitcoin`, `bitcoinAutoresearch.ts`)**:
    - Honest Chain 31 (Rootstock Testnet) deployed contract ledger (`deployments/rskTestnet.json`) + explicit Chain 30 Mainnet & PQE gates.
    - UTXO quantum exposure taxonomy + Hybrid `secp256k1` + NIST FIPS 204 (ML-DSA) / FIPS 205 (SLH-DSA) + ZK batch anchor architecture (`GovernancePlugin.castVoteHybrid` + `VoteAnchor`).
-   - Deterministic AutoResearch comparator scoring candidate Bitcoin L2, PQE, and hash-power verification architectures across weighted threat scenarios.
-3. **Hosted Debates Arena (`/debates`, `/api/debates`, `debateArena.ts`, `DebateArenaClient.tsx`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
+   - Deterministic AutoResearch comparator scoring candidate Bitcoin L2, PQE, and hash-power verification architectures across weighted threat scenarios, paired with a structured 4-phase weight-responsive execution roadmap (`executionRoadmap`: Chain 31 `IPQVerifier` & UTXO hygiene -> ZK-aggregated FIPS 204/205 witness compression & P2QRH vaults -> AuxPoW/STARK/Stratum V2 hash-power verification -> external audit & Chain 30 Mainnet cutover).
+3. **Priority Ballot Voting on `/` & `/issue/[uuid]` (`priorityBallots.ts`, `/api/ballot/list`, `seed-priority-ballots.ts`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
+   - Seeds flagship `civic_proposals` (`kind = 'data_poll'`) priority ballots and options for AI Legislation Architecture, Bitcoin Layer-2 & Post-Quantum Encryption Transition, Legislative Single-Subject Anti-Corruption, and Cost-of-Living Reform with zero genesis tallies so `verify_ballot_chain()` and `verify_tallies()` hold across `cast_vote()`, plus clean placeholder-env fallback in `GET /api/ballot/list`.
+4. **Hosted Debates Arena (`/debates`, `/api/debates`, `debateArena.ts`, `DebateArenaClient.tsx`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
    - Host-a-Debate submission + structured cited argument rounds (`for`, `against`, `synthesis`) requiring valid `https://` source citations, enriched automatically with `src/lib/bias-map.ts` source profiles.
    - Pre-debate vs. Post-debate opinion-shift stance tracker (`Off-chain sentiment`) backed by PostgreSQL RLS + `SECURITY DEFINER` RPCs (`list_hosted_debates`, `create_hosted_debate`, `add_hosted_debate_argument`, `record_hosted_debate_stance`) with keyed HMAC voter-commitment deduplication/stance-replacement and zero raw IP storage.
-4. **Past Enacted Legislation Fraud/Corruption Audit (`/audit`, `/api/audit/legislation`, `legislativeAudit.ts`)**:
+5. **Past Enacted Legislation Fraud/Corruption Audit (`/audit`, `/api/audit/legislation`, `legislativeAudit.ts`)**:
    - Post-enactment audit dossiers grounded in Inspector General (OIG) and GAO records showing oversight gaps, procurement waiver abuse, and statutory remedies.
-5. **New Legislation Fraud & Corruption Risk Scanner (`/audit`, `/api/audit/legislation`)**:
-   - Deterministic 6-vector clause & process risk analyzer (omnibus rider bundling, no-bid procurement waivers, missing IG/sunset clauses, special-interest carve-outs, beneficial-ownership opacity, missing fiscal notes) with clause-level negation/prohibition guards so anti-corruption bills banning omnibus riders or capping emergency sole-source waivers are never false-positived.
-6. **People-First Legislation Promoter (`/audit`, `/propose`, `/bills`)**:
+6. **New Legislation Fraud & Corruption Risk Scanner & Stored-Bill Prefill (`/audit`, `/bill/[id]`, `/api/audit/legislation`)**:
+   - Deterministic 6-vector clause & process risk analyzer (omnibus rider bundling, no-bid procurement waivers, missing IG/sunset clauses, special-interest carve-outs, beneficial-ownership opacity, missing fiscal notes) with clause-level negation/prohibition guards, plus direct stored-bill prefill (`buildBillAuditHref` on `/bill/[id]` -> URL query parsing in `LegislativeAuditClient`).
+7. **People-First Legislation Promoter (`/audit`, `/propose`, `/bills`)**:
    - 5-point People's Charter scorecard, clean-bill showcase, copyable cited citizen brief, and full `/propose` title + sourceUrl + description prefill integration.
-7. **Community Left–Right Spectrum Meter (`/api/polls/spectrum`, `spectrumPolling.ts`, `LeftRightMeter.tsx`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
+8. **Community Left–Right Spectrum Meter (`/api/polls/spectrum`, `spectrumPolling.ts`, `LeftRightMeter.tsx`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
    - 5-band political spectrum calibration (`Left`, `Center-Left`, `Center`, `Center-Right`, `Right`) computing Raw Tally, Equal-Band Reweighted Tally, Sample Balance Index, and Cross-Spectrum Bridging Consensus Score (`Off-chain sentiment · Spectrum-calibrated`), backed by PostgreSQL RLS + `cast_spectrum_poll_vote` RPC with per-voter HMAC deduplication/vote-replacement.
-8. **Frontier Frontend & Interactive Civic Deck (`/deck`, `utp-visual-explainer.html`, `/`, `TopBar`)**:
+9. **Frontier Frontend & Interactive Civic Deck (`/deck`, `utp-visual-explainer.html`, `/`, `TopBar`)**:
    - Interactive 8-slide civic glass-teal presentation at `/deck` with keyboard navigation, live architecture telemetry, and zero retired dark/purple `uBTC` tokens across both `/deck` and `utp-visual-explainer.html`.
 
 ---

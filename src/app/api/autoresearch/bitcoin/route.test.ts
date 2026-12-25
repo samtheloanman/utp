@@ -13,6 +13,8 @@ describe('/api/autoresearch/bitcoin route', () => {
     expect(body.deployment.chainId).toBe(31);
     expect(body.deployment.mainnetLive).toBe(false);
     expect(body.evaluation.ranked.length).toBeGreaterThanOrEqual(4);
+    expect(body.evaluation.executionRoadmap).toHaveLength(4);
+    expect(body.evaluation.executionRoadmap[0].focusArea).toBe('l2-deployment');
     expect(body.utxoExposure.riskLevel).toBe('high');
   });
 

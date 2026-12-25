@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { LegislativeAuditClient } from '@/components/civic/LegislativeAuditClient';
@@ -62,7 +62,9 @@ export default function AuditPage() {
           </p>
         </header>
 
-        <LegislativeAuditClient />
+        <Suspense fallback={null}>
+          <LegislativeAuditClient />
+        </Suspense>
       </div>
     </main>
   );

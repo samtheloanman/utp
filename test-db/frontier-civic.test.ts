@@ -173,4 +173,95 @@ describe('hosted debates & spectrum polls persistence, RLS, and voter deduplicat
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(5);
     expect(results.filter((r) => r.status === 'rejected')).toHaveLength(3);
   });
+
+  it('seeds key-issue priority ballots (kind = data_poll) and records hash-chained cast_vote tallies across cohorts', async () => {
+    const [alice, bob] = await makeUsers(2);
+
+    const seededBallotIds = [
+      'a1000000-0000-4000-8000-000000000001',
+      'b2000000-0000-4000-8000-000000000002',
+      'c3000000-0000-4000-8000-000000000003',
+      'd4000000-0000-4000-8000-000000000004',
+    ];
+
+    const [visibleCount] = await sql(
+      asAnon +
+        `SELECT count(*)::text FROM public.civic_proposals
+          WHERE kind = 'data_poll' AND status = 'active'
+            AND id IN (${seededBallotIds.map((id) => `'${id}'`).join(', ')});`,
+    );
+    expect(visibleCount).toBe('4');
+
+    for (const ballotId of seededBallotIds) {
+      const [auditPair] = await sql(
+        `SELECT public.verify_ballot_chain('${ballotId}')::text || '/' || public.verify_tallies('${ballotId}')::text;`,
+      );
+      expect(auditPair).toBe('true/true');
+    }
+
+    // Cast & supersede votes on the Bitcoin L2 & Post-Quantum Encryption priority ballot
+    const btcBallot = 'b2000000-0000-4000-8000-000000000002';
+    const optHybridL2 = 'b2000000-0000-4000-8000-000000000201';
+    const optStarkStratum = 'b2000000-0000-4000-8000-000000000202';
+
+    const [aliceCastRaw] = await sql(
+      asUser(alice) +
+        `SELECT public.cast_vote('${btcBallot}', '${optHybridL2}', 'global')::text;`,
+    );
+    expect(JSON.parse(aliceCastRaw)).toMatchObject({
+      event_kind: 'cast',
+      changed: true,
+      cohort: 'global',
+    });
+
+    await sql(
+      asUser(bob) +
+        `SELECT public.cast_vote('${btcBallot}', '${optHybridL2}', 'in_country') ${quiet}`,
+    );
+
+    // Alice supersedes her vote to option 2 under displaced_diaspora cohort
+    const [aliceSupersedeRaw] = await sql(
+      asUser(alice) +
+        `SELECT public.cast_vote('${btcBallot}', '${optStarkStratum}', 'displaced_diaspora')::text;`,
+    );
+    expect(JSON.parse(aliceSupersedeRaw)).toMatchObject({
+      event_kind: 'supersede',
+      changed: true,
+      cohort: 'displaced_diaspora',
+    });
+
+    expect(
+      await sql(
+        asAnon +
+          `SELECT option_key || '=' || vote_count
+             FROM public.civic_proposal_options
+            WHERE proposal_id = '${btcBallot}'
+            ORDER BY sort_order;`,
+      ),
+    ).toEqual([
+      'hybrid_zk_anchor=1',
+      'stark_stratum=1',
+      'hash_vault_fork=0',
+      'ossify_consensus=0',
+    ]);
+
+    expect(
+      await sql(
+        asAnon +
+          `SELECT o.option_key || '/' || c.cohort || '=' || c.vote_count
+             FROM public.civic_proposal_option_cohorts c
+             JOIN public.civic_proposal_options o ON o.id = c.option_id
+            WHERE c.proposal_id = '${btcBallot}' AND c.vote_count > 0
+            ORDER BY o.sort_order, c.cohort;`,
+      ),
+    ).toEqual([
+      'hybrid_zk_anchor/in_country=1',
+      'stark_stratum/displaced_diaspora=1',
+    ]);
+
+    const [verifiedAfterVotes] = await sql(
+      `SELECT public.verify_ballot_chain('${btcBallot}')::text || '/' || public.verify_tallies('${btcBallot}')::text;`,
+    );
+    expect(verifiedAfterVotes).toBe('true/true');
+  });
 });

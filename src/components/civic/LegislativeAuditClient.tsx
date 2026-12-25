@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   buildCitizenPromotionBrief,
   getEnactedAuditDossiers,
@@ -31,20 +32,89 @@ const CLEAN_SAMPLE = {
     'Single-subject act establishing open competitive bidding for all public works contracts above $50,000. Requires beneficial ownership disclosure and conflict-of-interest certification before award. Mandates annual independent Inspector General audit, includes a Legislative Analyst fiscal note, and sunsets after 5 years.',
 };
 
+const PREFILL_KEYS = ['billNumber', 'title', 'jurisdiction', 'sourceUrl', 'billText'] as const;
+
+function resolvePrefillParams(
+  hookParams: Pick<URLSearchParams, 'get' | 'has' | 'toString'> | null,
+): URLSearchParams | null {
+  if (hookParams && PREFILL_KEYS.some((k) => hookParams.has(k))) {
+    return new URLSearchParams(hookParams.toString());
+  }
+  if (typeof window !== 'undefined' && window.location.search) {
+    const winParams = new URLSearchParams(window.location.search);
+    if (PREFILL_KEYS.some((k) => winParams.has(k))) {
+      return winParams;
+    }
+  }
+  return null;
+}
+
+function buildAuditDraftState(params: URLSearchParams | null) {
+  if (!params) {
+    const cleanRes = scanLegislationIntegrity(CLEAN_SAMPLE);
+    return {
+      draft: { ...CLEAN_SAMPLE },
+      report: cleanRes.ok ? cleanRes.report : null,
+      scanError: '',
+    };
+  }
+  const rawTitle = params.get('title')?.trim() ?? '';
+  const rawBillText = params.get('billText')?.trim() ?? '';
+  const billText =
+    rawBillText ||
+    (rawTitle
+      ? `${rawTitle}. Indexed legislative record; paste full statutory or amendment text from the official source link to inspect detailed clauses.`
+      : '');
+  const draft = {
+    billNumber: params.get('billNumber')?.trim() ?? '',
+    title: rawTitle,
+    jurisdiction: params.get('jurisdiction')?.trim() ?? '',
+    sourceUrl: params.get('sourceUrl')?.trim() ?? '',
+    billText,
+  };
+  const res = scanLegislationIntegrity({
+    billNumber: draft.billNumber || undefined,
+    title: draft.title,
+    jurisdiction: draft.jurisdiction || undefined,
+    sourceUrl: draft.sourceUrl || undefined,
+    billText: draft.billText,
+  });
+  return {
+    draft,
+    report: res.ok ? res.report : null,
+    scanError: res.ok ? '' : res.error,
+  };
+}
+
 export function LegislativeAuditClient() {
+  const searchParams = useSearchParams();
+  const initialPrefill = resolvePrefillParams(searchParams);
+  const prefillKey = initialPrefill?.toString() ?? '';
+  const [initialState] = useState(() => buildAuditDraftState(initialPrefill));
+
   const [tab, setTab] = useState<'new' | 'past' | 'promote'>('new');
 
-  const [billNumber, setBillNumber] = useState(CLEAN_SAMPLE.billNumber);
-  const [title, setTitle] = useState(CLEAN_SAMPLE.title);
-  const [jurisdiction, setJurisdiction] = useState(CLEAN_SAMPLE.jurisdiction);
-  const [sourceUrl, setSourceUrl] = useState(CLEAN_SAMPLE.sourceUrl);
-  const [billText, setBillText] = useState(CLEAN_SAMPLE.billText);
+  const [billNumber, setBillNumber] = useState(initialState.draft.billNumber);
+  const [title, setTitle] = useState(initialState.draft.title);
+  const [jurisdiction, setJurisdiction] = useState(initialState.draft.jurisdiction);
+  const [sourceUrl, setSourceUrl] = useState(initialState.draft.sourceUrl);
+  const [billText, setBillText] = useState(initialState.draft.billText);
 
-  const [report, setReport] = useState<LegislationIntegrityReport | null>(() => {
-    const res = scanLegislationIntegrity(CLEAN_SAMPLE);
-    return res.ok ? res.report : null;
-  });
-  const [scanError, setScanError] = useState<string>('');
+  const [report, setReport] = useState<LegislationIntegrityReport | null>(initialState.report);
+  const [scanError, setScanError] = useState<string>(initialState.scanError);
+
+  useEffect(() => {
+    if (!prefillKey) return;
+    const next = buildAuditDraftState(new URLSearchParams(prefillKey));
+    setTab('new');
+    setBillNumber(next.draft.billNumber);
+    setTitle(next.draft.title);
+    setJurisdiction(next.draft.jurisdiction);
+    setSourceUrl(next.draft.sourceUrl);
+    setBillText(next.draft.billText);
+    setReport(next.report);
+    setScanError(next.scanError);
+  }, [prefillKey]);
 
   const [dossiers] = useState<EnactedAuditDossier[]>(() => getEnactedAuditDossiers());
   const [cleanBills] = useState<PromotedCleanBill[]>(() => getPromotedCleanLegislation());

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildBillAuditHref,
   buildCitizenPromotionBrief,
   getEnactedAuditDossiers,
   getPromotedCleanLegislation,
@@ -130,5 +131,47 @@ describe('Legislative Fraud/Corruption Audit & People-First Promoter', () => {
       expect(ids).toContain('beneficial-owner-opacity');
       expect(ids).toContain('omnibus-rider-rush');
     }
+  });
+
+  it('builds a prefilled /audit href from a stored bill and its legislative actions', () => {
+    const href = buildBillAuditHref(
+      {
+        number: 'Ord. 240812',
+        title: 'Emergency Sole-Source Transit Procurement Ordinance',
+        place: 'San Francisco',
+        sourceUrl: 'https://sfgov.legistar.com/LegislationDetail.aspx?ID=123',
+        status: 'In Committee',
+        summaryOfficial: 'Waives competitive bidding for sole-source transit contracts.',
+      },
+      [
+        {
+          actionDate: '2026-12-18',
+          actionText: 'Referred to Budget and Finance Committee',
+          chamber: 'Board of Supervisors',
+        },
+      ],
+    );
+
+    expect(href.startsWith('/audit?')).toBe(true);
+    const sp = new URLSearchParams(href.slice('/audit?'.length));
+    expect(sp.get('billNumber')).toBe('Ord. 240812');
+    expect(sp.get('title')).toBe('Emergency Sole-Source Transit Procurement Ordinance');
+    expect(sp.get('jurisdiction')).toBe('San Francisco');
+    expect(sp.get('sourceUrl')).toBe('https://sfgov.legistar.com/LegislationDetail.aspx?ID=123');
+    expect(sp.get('billText')).toContain('Waives competitive bidding for sole-source transit contracts.');
+    expect(sp.get('billText')).toContain('Referred to Budget and Finance Committee');
+
+    const unnumbered = buildBillAuditHref({
+      number: '',
+      title: 'Neighborhood Parks Open Audit Measure',
+      place: null,
+      sourceUrl: 'http://insecure.example.gov/bill',
+      status: null,
+    });
+    const sp2 = new URLSearchParams(unnumbered.slice('/audit?'.length));
+    expect(sp2.has('billNumber')).toBe(false);
+    expect(sp2.has('sourceUrl')).toBe(false);
+    expect(sp2.get('title')).toBe('Neighborhood Parks Open Audit Measure');
+    expect((sp2.get('billText') ?? '').length).toBeGreaterThanOrEqual(20);
   });
 });

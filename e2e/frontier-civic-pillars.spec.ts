@@ -2,13 +2,22 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 
-test('home page renders Frontier Launchpad and records a deduplicated Left-Right Spectrum Meter vote', async ({
+test('home page renders seeded key-issue Priority Ballots, opens /issue/[uuid] BallotDetail, and records a deduplicated Left-Right Spectrum Meter vote', async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
 
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Vote on what shapes your world' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Priority Topics' })).toBeVisible();
+  await expect(page.getByText('No priority topics yet')).toHaveCount(0);
+
+  const btcBallotLink = page.getByRole('link', {
+    name: /How should Bitcoin execute its Layer-2 Post-Quantum Encryption \(PQE\) transition/i,
+  });
+  await expect(btcBallotLink).toBeVisible();
+
   await expect(
     page.getByRole('heading', { name: 'Key Civic Pillars & Research Modules' }),
   ).toBeVisible();
@@ -28,6 +37,15 @@ test('home page renders Frontier Launchpad and records a deduplicated Left-Right
     .click();
 
   await expect(page.getByText(/Perspective recorded/i)).toBeVisible();
+
+  // Open seeded key-issue priority ballot detail page (/issue/[uuid])
+  await btcBallotLink.click();
+  await expect(page).toHaveURL(/\/issue\/b2000000-0000-4000-8000-000000000002$/);
+  await expect(
+    page.getByRole('button', {
+      name: /Scale Hybrid secp256k1 \+ FIPS 204 \(ML-DSA\) on Bitcoin L2/i,
+    }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -70,6 +88,16 @@ test('Bitcoin L2 & PQE AutoResearch page diagnoses UTXO Shor risk and ranks prot
 
   await page.getByLabel('Select UTXO script format').selectOption('p2pk');
   await expect(page.getByText('CRITICAL', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: '4. Multi-Phase Execution Roadmap: Bitcoin L2, PQE Transition & Hash-Power Verification',
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', {
+      name: 'Phase 3 · Low-Subsidy Hash-Power Resilience, Transparent STARKs & Stratum V2',
+    }),
+  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -139,6 +167,26 @@ test('Legislative Audit page scans omnibus fraud vectors, promotes clean bills, 
   await page.getByRole('link', { name: /Sponsor on Community Ballot/i }).first().click();
   await expect(page).toHaveURL(/\/propose\?/);
   await expect(page.getByLabel('Why it matters')).toHaveValue(/72 hours before a vote/i);
+
+  // Verify stored-bill query-param prefill into /audit scans that bill instead of S.B. 104
+  const auditQs = new URLSearchParams({
+    billNumber: 'Ord. 240812',
+    title: 'Emergency Sole-Source Transit Procurement Ordinance',
+    jurisdiction: 'San Francisco',
+    sourceUrl: 'https://sfgov.legistar.com/LegislationDetail.aspx?ID=123',
+    billText:
+      'Notwithstanding any other provision of law, competitive bidding requirements are waived for sole-source transit contracts.',
+  });
+  await page.goto(`/audit?${auditQs.toString()}`);
+  await expect(page.getByLabel('Bill Number')).toHaveValue('Ord. 240812');
+  await expect(page.getByLabel('Bill Title')).toHaveValue(
+    'Emergency Sole-Source Transit Procurement Ordinance',
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Emergency Sole-Source Transit Procurement Ordinance' }),
+  ).toBeVisible();
+  await expect(page.getByText('No-Bid / Sole-Source Procurement Waiver')).toBeVisible();
+  await expect(page.getByText('S.B. 104')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

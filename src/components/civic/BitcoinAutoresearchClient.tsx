@@ -432,6 +432,99 @@ export function BitcoinAutoresearchClient() {
           </Link>
         </div>
       </section>
+
+      {/* 4. Structured Multi-Phase Execution Roadmap */}
+      <section
+        style={{
+          padding: '1.5rem',
+          borderRadius: 'var(--r-lg)',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+        }}
+        aria-labelledby="btc-roadmap-heading"
+      >
+        <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--primary-deep)' }}>
+          Actionable Engineering Plan · Weight-Calibrated Priority Tracks
+        </span>
+        <h2 id="btc-roadmap-heading" style={{ margin: '0.3rem 0 0.45rem', fontSize: '1.35rem', color: 'var(--ink)' }}>
+          4. Multi-Phase Execution Roadmap: Bitcoin L2, PQE Transition &amp; Hash-Power Verification
+        </h2>
+        <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', color: 'var(--ink-soft)' }}>
+          Phased execution blueprint translating the top-ranked AutoResearch protocol into concrete
+          smart-contract, post-quantum cryptography, transaction-verification, and Chain 30 Mainnet milestones.
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          {report.executionRoadmap.map((step) => {
+            const trackStyle =
+              step.priorityTrack === 'immediate-priority'
+                ? { bg: 'var(--for-soft)', fg: 'var(--for)' }
+                : step.priorityTrack === 'accelerated'
+                  ? { bg: 'var(--primary-soft)', fg: 'var(--primary-deep)' }
+                  : { bg: 'var(--accent-soft)', fg: 'var(--ink)' };
+
+            return (
+              <article
+                key={step.id}
+                style={{
+                  padding: '1rem 1.1rem',
+                  borderRadius: 'var(--r-md)',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '0.6rem',
+                    flexWrap: 'wrap',
+                    marginBottom: '0.35rem',
+                  }}
+                >
+                  <h3 style={{ margin: 0, fontSize: '1.02rem', color: 'var(--ink)' }}>
+                    {step.title}
+                  </h3>
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      padding: '0.15rem 0.55rem',
+                      borderRadius: 'var(--r-pill)',
+                      background: trackStyle.bg,
+                      color: trackStyle.fg,
+                    }}
+                  >
+                    {step.priorityTrack}
+                  </span>
+                </div>
+
+                <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--muted)', marginBottom: '0.45rem' }}>
+                  {step.horizon} · Targets: {step.targetContractsOrLayers.join(' · ')}
+                </div>
+
+                <p style={{ margin: '0 0 0.55rem', fontSize: '0.87rem', color: 'var(--ink)' }}>
+                  {step.objective}
+                </p>
+
+                <ul style={{ margin: '0 0 0.55rem', paddingLeft: '1.15rem', fontSize: '0.84rem', color: 'var(--ink-soft)' }}>
+                  {step.deliverables.map((d) => (
+                    <li key={d} style={{ marginBottom: '0.25rem' }}>
+                      {d}
+                    </li>
+                  ))}
+                </ul>
+
+                <div style={{ fontSize: '0.81rem', color: 'var(--primary-deep)', fontWeight: 600 }}>
+                  Verification Gate: {step.verificationGate}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

@@ -325,6 +325,61 @@ export function scanLegislationIntegrity(
   };
 }
 
+export interface BillAuditPrefillSource {
+  number?: string | null;
+  title: string;
+  place?: string | null;
+  sourceUrl?: string | null;
+  status?: string | null;
+  summaryOfficial?: string | null;
+  lastActionText?: string | null;
+}
+
+export interface BillAuditActionSummary {
+  actionDate: string;
+  actionText: string;
+  chamber?: string | null;
+}
+
+export function buildBillAuditHref(
+  bill: BillAuditPrefillSource,
+  actions: readonly BillAuditActionSummary[] = [],
+): string {
+  const params = new URLSearchParams();
+  const billNumber = bill.number?.trim() ?? '';
+  const title = bill.title.trim();
+  const jurisdiction = bill.place?.trim() ?? '';
+  const sourceUrl = bill.sourceUrl?.trim() ?? '';
+  const officialSummary = bill.summaryOfficial?.trim() ?? '';
+
+  if (billNumber) params.set('billNumber', billNumber);
+  params.set('title', title);
+  if (jurisdiction) params.set('jurisdiction', jurisdiction);
+  if (sourceUrl.startsWith('https://')) params.set('sourceUrl', sourceUrl);
+
+  const actionClause =
+    actions.length > 0
+      ? `Confirmed legislative actions: ${actions
+          .slice(0, 5)
+          .map((a) => `${a.actionDate} ${a.actionText.trim()}${a.chamber ? ` (${a.chamber})` : ''}`)
+          .join('; ')}.`
+      : bill.lastActionText?.trim()
+        ? `Latest confirmed action: ${bill.lastActionText.trim()}.`
+        : '';
+
+  const textParts = [
+    officialSummary || `${title}.`,
+    bill.status?.trim() ? `Status: ${bill.status.trim()}.` : '',
+    actionClause,
+    officialSummary
+      ? ''
+      : 'Indexed legislative record; paste full statutory or amendment text from the official source link to inspect detailed clauses.',
+  ].filter(Boolean);
+
+  params.set('billText', textParts.join(' ').slice(0, 1800));
+  return `/audit?${params.toString()}`;
+}
+
 export function buildCitizenPromotionBrief(bill: PromotedCleanBill): string {
   const benefits = bill.publicBenefits.map((b) => `- ${b}`).join('\n');
   const safeguards = bill.safeguardsIncluded.join(' · ');

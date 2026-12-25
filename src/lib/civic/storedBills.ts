@@ -14,6 +14,7 @@ export interface StoredBill {
   lastActionDate?: string | null;
   lastActionText?: string | null;
   chamber?: string | null;
+  summaryOfficial?: string | null;
 }
 
 export interface StoredBillAction {
@@ -46,8 +47,8 @@ export function isProceduralBillTitle(title: string): boolean {
 }
 
 const VALID_LEVELS = new Set(['federal', 'state', 'county', 'municipal']);
-const COLUMNS = 'id,bill_number,title,status,source_url,updated_at,introduced_date,last_action_date,last_action_text,chamber,jurisdictions(name,level)';
-const COLUMNS_INNER = 'id,bill_number,title,status,source_url,updated_at,introduced_date,last_action_date,last_action_text,chamber,jurisdictions!inner(name,level)';
+const COLUMNS = 'id,bill_number,title,status,source_url,updated_at,introduced_date,last_action_date,last_action_text,chamber,summary_official,jurisdictions(name,level)';
+const COLUMNS_INNER = 'id,bill_number,title,status,source_url,updated_at,introduced_date,last_action_date,last_action_text,chamber,summary_official,jurisdictions!inner(name,level)';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BILL_NUMBER_RE = /^(?:[A-Za-z]{1,6}(?:\.[A-Za-z]{1,4})*[\s.\-]{0,2}\d+[A-Za-z0-9.\-]*|\d{2,4}[\-\/]\d+[A-Za-z0-9.\-]*|\d{3,})$/;
 
@@ -62,6 +63,7 @@ type Row = {
   last_action_date?: string | null;
   last_action_text?: string | null;
   chamber?: string | null;
+  summary_official?: string | null;
   jurisdictions: { name: string; level?: string | null } | Array<{ name: string; level?: string | null }> | null;
 };
 
@@ -81,6 +83,7 @@ function toBill(r: Row): StoredBill {
   if (r.last_action_date !== undefined) bill.lastActionDate = r.last_action_date;
   if (r.last_action_text !== undefined) bill.lastActionText = r.last_action_text;
   if (r.chamber !== undefined) bill.chamber = r.chamber;
+  if (r.summary_official !== undefined) bill.summaryOfficial = r.summary_official;
   return bill;
 }
 

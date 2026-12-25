@@ -326,6 +326,176 @@ INSERT INTO public.spectrum_poll_options (
     ('col-opt-rent-price-caps', 'poll-global-cost-of-living', 'Immediate national rent stabilization caps and essential-goods margin ceilings', 2, 79, 42, 24, 12, 9)
 ON CONFLICT (id) DO NOTHING;
 
+-- 3b. Seed flagship key-issue Priority Topic ballots (civic_proposals kind = 'data_poll')
+--     Option tallies start at 0 so verify_ballot_chain() and verify_tallies() hold
+--     invariantly against vote_events from genesis through every cast_vote() call.
+
+INSERT INTO public.civic_proposals (
+    id, kind, proposer_id, title, description, category, status, opens_at, created_at
+) VALUES
+    (
+        'a1000000-0000-4000-8000-000000000001',
+        'data_poll',
+        NULL,
+        'How should statutory AI legislation balance consequential-risk accountability, cross-jurisdiction alignment, and open-weight innovation?',
+        'Compares downstream high-risk deployment audits, cryptographic provenance, and open-weight research safe harbors (NIST AI RMF / CETS 225 synthesis) against pre-training compute licensing (EU AI Act Art. 51+), state sectoral liability (CO SB 24-205), or existing tort courts.',
+        'Technology',
+        'active',
+        '2026-01-01T00:00:00.000Z',
+        '2026-12-25T12:00:00.000Z'
+    ),
+    (
+        'b2000000-0000-4000-8000-000000000002',
+        'data_poll',
+        NULL,
+        'How should Bitcoin execute its Layer-2 Post-Quantum Encryption (PQE) transition and verify transactions under hash-power constraints?',
+        'NIST FIPS 204 (ML-DSA, 2.42 KB) and FIPS 205 (SLH-DSA, 7.85 KB) signatures are 37x–120x larger than Schnorr while post-halving block subsidies decline. Evaluates hybrid L2 PQ verification + ZK batch anchoring vs. L1 hash-based soft-fork vaults and decentralized Stratum V2 templates.',
+        'Technology',
+        'active',
+        '2026-01-01T00:00:00.000Z',
+        '2026-12-25T11:55:00.000Z'
+    ),
+    (
+        'c3000000-0000-4000-8000-000000000003',
+        'data_poll',
+        NULL,
+        'Require single-subject bills, 72-hour public diffs, and automatic Inspector General audits to stop legislative fraud and omnibus riders?',
+        'Inspector General and GAO post-enactment audits trace billions in procurement and relief fraud to waived competitive bidding, midnight omnibus riders, and opaque shell-company contractors. Tests binding ex-ante legislative integrity rules before public funds are disbursed.',
+        'Governance',
+        'active',
+        '2026-01-01T00:00:00.000Z',
+        '2026-12-25T11:50:00.000Z'
+    ),
+    (
+        'd4000000-0000-4000-8000-000000000004',
+        'data_poll',
+        NULL,
+        'Which People-First legislative package would most effectively lower housing, energy, and essential living costs?',
+        'Evaluates structural permitting and anti-monopoly transparency reforms against national price stabilization caps, public-private workforce builders, and broad supply-chain tax relief.',
+        'Economy',
+        'active',
+        '2026-01-01T00:00:00.000Z',
+        '2026-12-25T11:45:00.000Z'
+    )
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.civic_proposal_options (
+    id, proposal_id, option_key, option_text, vote_count, sort_order, created_at
+) VALUES
+    (
+        'a1000000-0000-4000-8000-000000000101',
+        'a1000000-0000-4000-8000-000000000001',
+        'usecase_audits',
+        'Mandatory third-party audits on consequential high-risk deployments, C2PA provenance, and explicit open-weight R&D safe harbor',
+        0, 0, '2026-12-25T12:00:00.000Z'
+    ),
+    (
+        'a1000000-0000-4000-8000-000000000102',
+        'a1000000-0000-4000-8000-000000000001',
+        'compute_licensing',
+        'Ex-ante government compute licensing and pre-release safety sign-off above frontier FLOP thresholds',
+        0, 1, '2026-12-25T12:00:00.000Z'
+    ),
+    (
+        'a1000000-0000-4000-8000-000000000103',
+        'a1000000-0000-4000-8000-000000000001',
+        'rights_treaty',
+        'Binding international human-rights treaty (Council of Europe CETS 225 model) with domestic sectoral enforcement',
+        0, 2, '2026-12-25T12:00:00.000Z'
+    ),
+    (
+        'a1000000-0000-4000-8000-000000000104',
+        'a1000000-0000-4000-8000-000000000001',
+        'existing_tort_law',
+        'No new AI-specific statutes; enforce existing fraud, civil-rights, product-liability, and antitrust law',
+        0, 3, '2026-12-25T12:00:00.000Z'
+    ),
+    (
+        'b2000000-0000-4000-8000-000000000201',
+        'b2000000-0000-4000-8000-000000000002',
+        'hybrid_zk_anchor',
+        'Scale Hybrid secp256k1 + FIPS 204 (ML-DSA) on Bitcoin L2 with succinct ZK batch anchors now while preparing opt-in L1 P2QRH vaults',
+        0, 0, '2026-12-25T11:55:00.000Z'
+    ),
+    (
+        'b2000000-0000-4000-8000-000000000202',
+        'b2000000-0000-4000-8000-000000000002',
+        'stark_stratum',
+        'Deploy transparent hash-based ZK-STARK validity rollups paired with Stratum V2 miner-built templates for low-subsidy resilience',
+        0, 1, '2026-12-25T11:55:00.000Z'
+    ),
+    (
+        'b2000000-0000-4000-8000-000000000203',
+        'b2000000-0000-4000-8000-000000000002',
+        'hash_vault_fork',
+        'Prioritize a conservative Bitcoin L1 SLH-DSA (FIPS 205) commit-reveal soft-fork before expanding Layer-2 settlement',
+        0, 2, '2026-12-25T11:55:00.000Z'
+    ),
+    (
+        'b2000000-0000-4000-8000-000000000204',
+        'b2000000-0000-4000-8000-000000000002',
+        'ossify_consensus',
+        'Keep L1 and merge-mined L2 consensus unchanged until fault-tolerant quantum computers exceed 2,000 logical qubits',
+        0, 3, '2026-12-25T11:55:00.000Z'
+    ),
+    (
+        'c3000000-0000-4000-8000-000000000301',
+        'c3000000-0000-4000-8000-000000000003',
+        'single_subject_ig',
+        'Mandate single-subject bills, 72-hour machine-readable diffs, beneficial-owner disclosure, and automatic IG audits above $10M',
+        0, 0, '2026-12-25T11:50:00.000Z'
+    ),
+    (
+        'c3000000-0000-4000-8000-000000000302',
+        'c3000000-0000-4000-8000-000000000003',
+        'cap_nobid_waivers',
+        'Cap emergency sole-source waivers at 30 days with statutory clawbacks and real-time public contract ledgers',
+        0, 1, '2026-12-25T11:50:00.000Z'
+    ),
+    (
+        'c3000000-0000-4000-8000-000000000303',
+        'c3000000-0000-4000-8000-000000000003',
+        'supermajority_rule',
+        'Allow omnibus packages only under a 2/3 supermajority emergency vote with mandatory CBO/fiscal scoring and 5-year sunset',
+        0, 2, '2026-12-25T11:50:00.000Z'
+    ),
+    (
+        'c3000000-0000-4000-8000-000000000304',
+        'c3000000-0000-4000-8000-000000000003',
+        'post_audit_only',
+        'Preserve legislative omnibus bargaining flexibility and rely on post-enactment Inspector General and DOJ prosecutions',
+        0, 3, '2026-12-25T11:50:00.000Z'
+    ),
+    (
+        'd4000000-0000-4000-8000-000000000401',
+        'd4000000-0000-4000-8000-000000000004',
+        'supply_permitting',
+        'By-right housing & clean-energy permitting reform paired with anti-monopoly grocery and healthcare price transparency',
+        0, 0, '2026-12-25T11:45:00.000Z'
+    ),
+    (
+        'd4000000-0000-4000-8000-000000000402',
+        'd4000000-0000-4000-8000-000000000004',
+        'rent_vouchers',
+        'National rent stabilization caps (CPI + 3%) paired with targeted low-income utility and housing vouchers',
+        0, 1, '2026-12-25T11:45:00.000Z'
+    ),
+    (
+        'd4000000-0000-4000-8000-000000000403',
+        'd4000000-0000-4000-8000-000000000004',
+        'public_builders',
+        'Public-private revolving loan funds for non-profit workforce housing and municipal grid upgrades',
+        0, 2, '2026-12-25T11:45:00.000Z'
+    ),
+    (
+        'd4000000-0000-4000-8000-000000000404',
+        'd4000000-0000-4000-8000-000000000004',
+        'tax_tariff_relief',
+        'Eliminate zoning/tariff barriers and payroll taxes on essential supply chains without price controls',
+        0, 3, '2026-12-25T11:45:00.000Z'
+    )
+ON CONFLICT (proposal_id, option_key) DO NOTHING;
+
 -- 4. Hosted Debates RPCs ------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION private.serialize_hosted_debate(p_debate_id text) RETURNS jsonb
