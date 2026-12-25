@@ -98,4 +98,26 @@ describe('EmbedBallotPage', () => {
     const frame = container.querySelector('[data-embed-height="380"]');
     expect(frame).toBeInTheDocument();
   });
+
+  it('falls back to seeded key-issue priority ballots when live Supabase env is absent and Supabase fails', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+    maybeSingleMock.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'TypeError: fetch failed' },
+    });
+
+    try {
+      const seededBtcId = 'b2000000-0000-4000-8000-000000000002';
+      const ui = await EmbedBallotPage({ params: Promise.resolve({ id: seededBtcId }) });
+      render(ui);
+
+      expect(
+        screen.getByText(/How should Bitcoin execute its Layer-2 Post-Quantum Encryption/i),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Ballot unavailable')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

@@ -176,7 +176,10 @@ function buildBitcoinExecutionRoadmap(
       horizon: 'Stage 2 · L2 PQ Rollup & Vault Upgrade',
       priorityTrack: pqeTrack,
       focusArea: 'pqe-transition',
-      objective: `Operationalize ${top.name} (${top.nistStandards.join(' + ')}) by compressing 2.42 KB–7.85 KB post-quantum witnesses into succinct validity anchors and preventing mempool Shor front-running.`,
+      objective:
+        top.id === 'rsk-powpeg-merged-mining-baseline'
+          ? 'Upgrade the Chain 31 Rootstock IPQVerifier hook to NIST FIPS 204 (ML-DSA) & FIPS 205 (SLH-DSA) witness compression and P2QRH commit-reveal vaults so classical ECDSA accounts transition before CRQCs emerge.'
+          : `Operationalize ${top.name} (${top.nistStandards.join(' + ')}) by compressing 2.42 KB–7.85 KB post-quantum witnesses into succinct validity anchors and preventing mempool Shor front-running.`,
       deliverables: [
         'Deploy off-chain PQ signature batch prover aggregating ML-DSA (2.42 KB) and SLH-DSA (7.85 KB) witnesses into succinct STARK/Groth16 validity proofs settled via VoteAnchor.',
         'Stage UtPTimelock governance proposal activating GovernancePlugin.requireHybridAuth once hybrid wallet enrollment clears quorum.',

@@ -4,9 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
+  boundBillTitle,
   buildCitizenPromotionBrief,
   getEnactedAuditDossiers,
   getPromotedCleanLegislation,
+  normalizeOptionalHttpsUrl,
   scanLegislationIntegrity,
   type EnactedAuditDossier,
   type LegislationIntegrityReport,
@@ -32,7 +34,9 @@ const CLEAN_SAMPLE = {
     'Single-subject act establishing open competitive bidding for all public works contracts above $50,000. Requires beneficial ownership disclosure and conflict-of-interest certification before award. Mandates annual independent Inspector General audit, includes a Legislative Analyst fiscal note, and sunsets after 5 years.',
 };
 
-const PREFILL_KEYS = ['billNumber', 'title', 'jurisdiction', 'sourceUrl', 'billText'] as const;
+const PREFILL_KEYS = ['billId', 'billNumber', 'title', 'jurisdiction', 'sourceUrl', 'billText'] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_PROPOSE_TITLE_LEN = 200;
 
 function resolvePrefillParams(
   hookParams: Pick<URLSearchParams, 'get' | 'has' | 'toString'> | null,
@@ -53,23 +57,35 @@ function buildAuditDraftState(params: URLSearchParams | null) {
   if (!params) {
     const cleanRes = scanLegislationIntegrity(CLEAN_SAMPLE);
     return {
+      billId: '',
       draft: { ...CLEAN_SAMPLE },
       report: cleanRes.ok ? cleanRes.report : null,
       scanError: '',
     };
   }
+  const rawBillId = params.get('billId')?.trim() ?? '';
+  const billId = UUID_RE.test(rawBillId) ? rawBillId : '';
   const rawTitle = params.get('title')?.trim() ?? '';
+  const boundedTitle = boundBillTitle(rawTitle, 240);
   const rawBillText = params.get('billText')?.trim() ?? '';
-  const billText =
-    rawBillText ||
-    (rawTitle
-      ? `${rawTitle}. Indexed legislative record; paste full statutory or amendment text from the official source link to inspect detailed clauses.`
-      : '');
+  const expandedText =
+    rawTitle.length > 240 && !rawBillText.includes(rawTitle)
+      ? [rawTitle, rawBillText].filter(Boolean).join('. ')
+      : rawBillText;
+  const billText = (
+    expandedText.length >= 20
+      ? expandedText
+      : rawTitle
+        ? `${[rawTitle, expandedText].filter(Boolean).join('. ')}. Indexed legislative record; paste full statutory or amendment text from the official source link to inspect detailed clauses.`
+        : expandedText
+  ).slice(0, 20000);
+  const safeSourceUrl = normalizeOptionalHttpsUrl(params.get('sourceUrl')) ?? '';
+
   const draft = {
     billNumber: params.get('billNumber')?.trim() ?? '',
-    title: rawTitle,
+    title: boundedTitle,
     jurisdiction: params.get('jurisdiction')?.trim() ?? '',
-    sourceUrl: params.get('sourceUrl')?.trim() ?? '',
+    sourceUrl: safeSourceUrl,
     billText,
   };
   const res = scanLegislationIntegrity({
@@ -80,6 +96,7 @@ function buildAuditDraftState(params: URLSearchParams | null) {
     billText: draft.billText,
   });
   return {
+    billId,
     draft,
     report: res.ok ? res.report : null,
     scanError: res.ok ? '' : res.error,
@@ -93,6 +110,7 @@ export function LegislativeAuditClient() {
   const [initialState] = useState(() => buildAuditDraftState(initialPrefill));
 
   const [tab, setTab] = useState<'new' | 'past' | 'promote'>('new');
+  const [linkedBillId, setLinkedBillId] = useState(initialState.billId);
 
   const [billNumber, setBillNumber] = useState(initialState.draft.billNumber);
   const [title, setTitle] = useState(initialState.draft.title);
@@ -107,6 +125,7 @@ export function LegislativeAuditClient() {
     if (!prefillKey) return;
     const next = buildAuditDraftState(new URLSearchParams(prefillKey));
     setTab('new');
+    setLinkedBillId(next.billId);
     setBillNumber(next.draft.billNumber);
     setTitle(next.draft.title);
     setJurisdiction(next.draft.jurisdiction);
@@ -145,6 +164,7 @@ export function LegislativeAuditClient() {
   }, []);
 
   function applySample(sample: typeof OMNIBUS_SAMPLE) {
+    setLinkedBillId('');
     setBillNumber(sample.billNumber);
     setTitle(sample.title);
     setJurisdiction(sample.jurisdiction);
@@ -504,14 +524,16 @@ export function LegislativeAuditClient() {
               <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <Link
                   href={`/propose?title=${encodeURIComponent(
-                    report.flags.length > 0
-                      ? `Demand Integrity Audit: ${report.title}`
-                      : `Endorse Clean Bill: ${report.title}`,
+                    (
+                      report.flags.length > 0
+                        ? `Demand Integrity Audit: ${report.title}`
+                        : `Endorse Clean Bill: ${report.title}`
+                    ).slice(0, MAX_PROPOSE_TITLE_LEN),
                   )}&description=${encodeURIComponent(
                     report.flags.length > 0
                       ? `Integrity Score ${report.integrityScore}/100 (${report.riskTier}). Triggered vectors: ${report.flags.map((f) => f.vector).join('; ')}.`
                       : `Clean Single-Subject Legislation (${report.integrityScore}/100). Safeguards: ${report.positiveSafeguards.join(', ')}.`,
-                  )}${report.sourceUrl ? `&sourceUrl=${encodeURIComponent(report.sourceUrl)}` : ''}`}
+                  )}${report.sourceUrl ? `&sourceUrl=${encodeURIComponent(report.sourceUrl)}` : ''}${linkedBillId ? `&billId=${encodeURIComponent(linkedBillId)}` : ''}`}
                   className="btn btn-primary btn-sm"
                 >
                   {report.flags.length > 0

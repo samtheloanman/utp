@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SEEDED_PRIORITY_BALLOTS } from '@/data/priorityBallots';
-import { hasLiveSupabaseEnv } from '@/lib/civic/voterSession';
+import { hasLiveSupabaseEnv, isPlaceholderSupabaseClient } from '@/lib/civic/voterSession';
 import { supabase } from '@/lib/supabase';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,15 +32,6 @@ interface RawCohortRow {
 
 function emptyCohorts(): Record<string, number> {
   return { global: 0, in_country: 0, displaced_diaspora: 0 };
-}
-
-function isPlaceholderSupabaseClient(): boolean {
-  if (hasLiveSupabaseEnv()) return false;
-  const clientUrl = (supabase as unknown as { supabaseUrl?: unknown })?.supabaseUrl;
-  return (
-    typeof clientUrl === 'string' &&
-    (clientUrl.includes('placeholder.supabase.co') || clientUrl.includes('your-project.supabase.co'))
-  );
 }
 
 function buildOfflineBallotResponse(id: string | null, status: string, limit: number) {
@@ -126,7 +117,7 @@ export async function GET(req: NextRequest) {
   if (id !== null && !UUID_RE.test(id)) {
     return NextResponse.json({ ballots: [], error: 'id must be a valid UUID' }, { status: 400 });
   }
-  if (isPlaceholderSupabaseClient()) {
+  if (isPlaceholderSupabaseClient(supabase)) {
     return buildOfflineBallotResponse(id, status, limit);
   }
 

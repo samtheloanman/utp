@@ -263,5 +263,29 @@ describe('hosted debates & spectrum polls persistence, RLS, and voter deduplicat
       `SELECT public.verify_ballot_chain('${btcBallot}')::text || '/' || public.verify_tallies('${btcBallot}')::text;`,
     );
     expect(verifiedAfterVotes).toBe('true/true');
+
+    // Re-running the title-aware seed guard must not create duplicate data_poll rows even under a different UUID
+    await sql(`
+      INSERT INTO public.civic_proposals (id, kind, title, category, status, opens_at)
+      SELECT v.id, 'data_poll', v.title, 'Technology', 'active', '2026-01-01T00:00:00.000Z'::timestamptz
+      FROM (
+        VALUES (
+          'f9999999-0000-4000-8000-000000000999'::uuid,
+          'How should Bitcoin execute its Layer-2 Post-Quantum Encryption (PQE) transition and verify transactions under hash-power constraints?'
+        )
+      ) AS v(id, title)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM public.civic_proposals p
+         WHERE p.kind = 'data_poll' AND (p.id = v.id OR lower(btrim(p.title)) = lower(btrim(v.title)))
+      )
+      ON CONFLICT (id) DO NOTHING ${quiet}
+    `);
+    const [btcTitleCopies] = await sql(
+      asAnon +
+        `SELECT count(*)::text FROM public.civic_proposals
+          WHERE kind = 'data_poll'
+            AND title LIKE 'How should Bitcoin execute its Layer-2 Post-Quantum Encryption%';`,
+    );
+    expect(btcTitleCopies).toBe('1');
   });
 });

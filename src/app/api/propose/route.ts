@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isPlaceholderSupabaseClient } from '@/lib/civic/voterSession';
 import { supabase } from '@/lib/supabase';
 import { requireUser } from '@/lib/supabaseAuth/requireUser';
 import { createUserScopedClient } from '@/lib/supabaseAuth/userClient';
@@ -119,6 +120,9 @@ export async function GET(req: NextRequest) {
   const id = searchParams.get('id');
   if (id !== null && !UUID_RE.test(id)) {
     return NextResponse.json({ proposals: [], error: 'id must be a valid UUID' }, { status: 400 });
+  }
+  if (isPlaceholderSupabaseClient(supabase)) {
+    return NextResponse.json({ proposals: [], total: 0, timestamp: new Date().toISOString() });
   }
   const base = supabase.from('civic_proposals').select(PUBLIC_COLUMNS).eq('kind', 'community_proposal');
   // Row-level security already hides other people's pending issues.

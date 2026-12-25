@@ -174,4 +174,56 @@ describe('Legislative Fraud/Corruption Audit & People-First Promoter', () => {
     expect(sp2.get('title')).toBe('Neighborhood Parks Open Audit Measure');
     expect((sp2.get('billText') ?? '').length).toBeGreaterThanOrEqual(20);
   });
+
+  it('handles >240-char stored bill titles, short (<20-char) official summaries, malformed/uppercase URLs, and billId forwarding', () => {
+    const longPrefix =
+      'Ordinance amending the Municipal Administrative Code across multiple departments to authorize emergency municipal transit and technology modernization contracts and ';
+    const longTitle = `${longPrefix}waiving competitive bidding requirements for sole-source awards above $10,000,000 without Inspector General audit reporting across all city agencies`;
+    expect(longTitle.length).toBeGreaterThan(240);
+
+    const longHref = buildBillAuditHref({
+      id: '3f2b6c1e-8a4d-4c2b-9e1f-0a1b2c3d4e5f',
+      number: 'Ord. 240999',
+      title: longTitle,
+      place: 'San Francisco',
+      sourceUrl: 'HTTPS://sfgov.legistar.com/LegislationDetail.aspx?ID=999',
+      status: null,
+      summaryOfficial: 'See attached.',
+    });
+
+    const spLong = new URLSearchParams(longHref.slice('/audit?'.length));
+    expect(spLong.get('billId')).toBe('3f2b6c1e-8a4d-4c2b-9e1f-0a1b2c3d4e5f');
+    expect((spLong.get('title') ?? '').length).toBeLessThanOrEqual(240);
+    expect(spLong.get('sourceUrl')).toBe('https://sfgov.legistar.com/LegislationDetail.aspx?ID=999');
+
+    const scannedLong = scanLegislationIntegrity({
+      billNumber: spLong.get('billNumber') ?? undefined,
+      title: spLong.get('title') ?? '',
+      jurisdiction: spLong.get('jurisdiction') ?? undefined,
+      sourceUrl: spLong.get('sourceUrl') ?? undefined,
+      billText: spLong.get('billText') ?? '',
+    });
+    expect(scannedLong.ok).toBe(true);
+    if (scannedLong.ok) {
+      const flagIds = scannedLong.report.flags.map((f) => f.id);
+      expect(flagIds).toContain('no-bid-procurement-waiver');
+      expect(flagIds).toContain('oversight-audit-exemption');
+    }
+
+    // Malformed https:// URL and short summaryOfficial with no actions/status must still produce a scannable href
+    const malformedUrlHref = buildBillAuditHref({
+      title: 'Transit Fare Transparency Ordinance',
+      sourceUrl: 'https://bad url with spaces',
+      summaryOfficial: 'Short note.',
+      status: null,
+    });
+    const spMalformed = new URLSearchParams(malformedUrlHref.slice('/audit?'.length));
+    expect(spMalformed.has('sourceUrl')).toBe(false);
+    const scannedShort = scanLegislationIntegrity({
+      title: spMalformed.get('title') ?? '',
+      sourceUrl: spMalformed.get('sourceUrl') ?? undefined,
+      billText: spMalformed.get('billText') ?? '',
+    });
+    expect(scannedShort.ok).toBe(true);
+  });
 });

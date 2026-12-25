@@ -49,7 +49,7 @@ export default async function BillPage({ params }: PageProps) {
   if (!bill) notFound();
   const [tally, actions] = await Promise.all([getTally(bill.id), getBillActions(bill.id)]);
   const nextEvent = getNextScheduledAction(actions);
-  const proposeHref = `/propose?title=${encodeURIComponent(bill.title)}&sourceUrl=${encodeURIComponent(bill.sourceUrl)}&billId=${bill.id}`;
+  const proposeHref = `/propose?title=${encodeURIComponent(bill.title.trim().slice(0, 200))}&sourceUrl=${encodeURIComponent(bill.sourceUrl)}&billId=${bill.id}`;
   const auditHref = buildBillAuditHref(bill, actions);
 
   return (

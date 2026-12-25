@@ -27,7 +27,7 @@ export default function ProposePage() {
 function ProposeForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [title, setTitle] = useState(params.get('title') ?? '');
+  const [title, setTitle] = useState(() => (params.get('title') ?? '').slice(0, 200));
   const [sourceUrl, setSourceUrl] = useState(params.get('sourceUrl') ?? '');
   const billId = params.get('billId');
   const [description, setDescription] = useState(

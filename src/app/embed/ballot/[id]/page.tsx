@@ -1,4 +1,6 @@
 import React from 'react';
+import { findSeededPriorityBallot } from '@/data/priorityBallots';
+import { hasLiveSupabaseEnv, isPlaceholderSupabaseClient } from '@/lib/civic/voterSession';
 import { supabase } from '@/lib/supabase';
 import { isPublicBallotStatus } from '@/lib/og/ballotCard';
 import styles from './embed.module.css';
@@ -22,33 +24,59 @@ interface EmbedBallot {
   civic_proposal_options: EmbedOption[];
 }
 
+function toSeededEmbedBallot(id: string): EmbedBallot | null {
+  const seeded = findSeededPriorityBallot(id);
+  if (!seeded || !isPublicBallotStatus(seeded.status)) return null;
+  return {
+    id: seeded.id,
+    title: seeded.title,
+    category: seeded.category,
+    status: seeded.status,
+    civic_proposal_options: seeded.options.map((o) => ({
+      id: o.id,
+      option_text: o.option_text,
+      vote_count: o.vote_count,
+    })),
+  };
+}
+
 async function fetchPublicBallot(id: string): Promise<EmbedBallot | null> {
   if (!UUID_RE.test(id)) return null;
+  if (isPlaceholderSupabaseClient(supabase)) {
+    return toSeededEmbedBallot(id);
+  }
 
-  const { data, error } = await supabase
-    .from('civic_proposals')
-    .select(
-      `
-        id,
-        title,
-        category,
-        status,
-        civic_proposal_options (
+  try {
+    const { data, error } = await supabase
+      .from('civic_proposals')
+      .select(
+        `
           id,
-          option_text,
-          vote_count
-        )
-      `,
-    )
-    .eq('kind', 'data_poll')
-    .eq('id', id)
-    .not('status', 'in', '("draft","pending","archived")')
-    .maybeSingle();
+          title,
+          category,
+          status,
+          civic_proposal_options (
+            id,
+            option_text,
+            vote_count
+          )
+        `,
+      )
+      .eq('kind', 'data_poll')
+      .eq('id', id)
+      .not('status', 'in', '("draft","pending","archived")')
+      .maybeSingle();
 
-  if (error || !data) return null;
-  const ballot = data as unknown as EmbedBallot;
-  if (!isPublicBallotStatus(ballot.status)) return null;
-  return ballot;
+    if (error) {
+      return !hasLiveSupabaseEnv() ? toSeededEmbedBallot(id) : null;
+    }
+    if (!data) return null;
+    const ballot = data as unknown as EmbedBallot;
+    if (!isPublicBallotStatus(ballot.status)) return null;
+    return ballot;
+  } catch {
+    return !hasLiveSupabaseEnv() ? toSeededEmbedBallot(id) : null;
+  }
 }
 
 export default async function EmbedBallotPage({

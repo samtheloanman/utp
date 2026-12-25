@@ -19,6 +19,15 @@ export function hasLiveSupabaseEnv(): boolean {
   );
 }
 
+export function isPlaceholderSupabaseClient(client: unknown): boolean {
+  if (hasLiveSupabaseEnv()) return false;
+  const clientUrl = (client as { supabaseUrl?: unknown } | null)?.supabaseUrl;
+  return (
+    typeof clientUrl === 'string' &&
+    (clientUrl.includes('placeholder.supabase.co') || clientUrl.includes('your-project.supabase.co'))
+  );
+}
+
 export async function createCivicDbClient(req?: NextRequest): Promise<{
   client: SupabaseClient;
   userId: string | null;

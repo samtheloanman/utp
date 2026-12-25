@@ -57,13 +57,41 @@ describe('Bitcoin L2 deployment telemetry, PQE exposure, and AutoResearch scorer
 
     const quantumMax = evaluateBitcoinProtocols({
       quantumUrgency: 100,
-      hashPowerResilience: 5,
-      bandwidthEfficiency: 5,
-      migrationReadiness: 10,
+      hashPowerResilience: 0,
+      bandwidthEfficiency: 0,
+      migrationReadiness: 0,
     });
-    expect(quantumMax.recommended.nistStandards.length).toBeGreaterThan(0);
-    expect(quantumMax.ranked[0].weightedScore).toBeGreaterThanOrEqual(
-      quantumMax.ranked[1].weightedScore,
+    expect(quantumMax.recommended.id).toBe('bip360-p2qrh-slhdsa-vault');
+
+    const balancedQuantumL2 = evaluateBitcoinProtocols({
+      quantumUrgency: 45,
+      hashPowerResilience: 20,
+      bandwidthEfficiency: 20,
+      migrationReadiness: 15,
+    });
+    expect(balancedQuantumL2.recommended.id).toBe('utp-hybrid-pq-zk-anchor');
+
+    const hashPowerMax = evaluateBitcoinProtocols({
+      quantumUrgency: 5,
+      hashPowerResilience: 100,
+      bandwidthEfficiency: 5,
+      migrationReadiness: 0,
+    });
+    expect(hashPowerMax.recommended.id).toBe('zk-stark-validity-rollup-stratumv2');
+
+    const migrationOnly = evaluateBitcoinProtocols({
+      quantumUrgency: 0,
+      hashPowerResilience: 0,
+      bandwidthEfficiency: 10,
+      migrationReadiness: 100,
+    });
+    expect(migrationOnly.recommended.id).toBe('rsk-powpeg-merged-mining-baseline');
+    const migrationPhase2 = migrationOnly.executionRoadmap.find(
+      (p) => p.focusArea === 'pqe-transition',
+    )!;
+    expect(migrationPhase2.objective).toMatch(/FIPS 204|FIPS 205|post-quantum/i);
+    expect(migrationPhase2.objective).not.toMatch(
+      /Operationalize Merge-Mined Rootstock Powpeg Baseline.*by compressing/i,
     );
 
     const clamped = evaluateBitcoinProtocols({

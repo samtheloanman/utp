@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Seed 14 Priority Topic data_poll ballots with custom options.
+ * Seed 15 Priority Topic data_poll ballots with custom options (including all 4 flagship key-issue ballots).
  * Run with: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/seed-priority-ballots.ts
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { SEEDED_PRIORITY_BALLOTS } from '../src/data/priorityBallots';
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -18,41 +19,40 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const BALLOTS = [
-  // Flagship Key Issues: AI Legislation Architecture, Bitcoin L2 & PQE, Legislative Anti-Corruption (3)
-  {
-    title: 'How should statutory AI legislation balance consequential-risk accountability, cross-jurisdiction alignment, and open-weight innovation?',
-    description: 'Compares downstream high-risk deployment audits, cryptographic provenance, and open-weight research safe harbors (NIST AI RMF / CETS 225 synthesis) against pre-training compute licensing (EU AI Act Art. 51+), state sectoral liability (CO SB 24-205), or existing tort courts.',
-    category: 'Technology',
-    options: [
-      { option_key: 'usecase_audits', option_text: 'Mandatory third-party audits on consequential high-risk deployments, C2PA provenance, and explicit open-weight R&D safe harbor', sort_order: 0 },
-      { option_key: 'compute_licensing', option_text: 'Ex-ante government compute licensing and pre-release safety sign-off above frontier FLOP thresholds', sort_order: 1 },
-      { option_key: 'rights_treaty', option_text: 'Binding international human-rights treaty (Council of Europe CETS 225 model) with domestic sectoral enforcement', sort_order: 2 },
-      { option_key: 'existing_tort_law', option_text: 'No new AI-specific statutes; enforce existing fraud, civil-rights, product-liability, and antitrust law', sort_order: 3 },
-    ],
-  },
-  {
-    title: 'How should Bitcoin execute its Layer-2 Post-Quantum Encryption (PQE) transition and verify transactions under hash-power constraints?',
-    description: 'NIST FIPS 204 (ML-DSA, 2.42 KB) and FIPS 205 (SLH-DSA, 7.85 KB) signatures are 37x–120x larger than Schnorr while post-halving block subsidies decline. Evaluates hybrid L2 PQ verification + ZK batch anchoring vs. L1 hash-based soft-fork vaults and decentralized Stratum V2 templates.',
-    category: 'Technology',
-    options: [
-      { option_key: 'hybrid_zk_anchor', option_text: 'Scale Hybrid secp256k1 + FIPS 204 (ML-DSA) on Bitcoin L2 with succinct ZK batch anchors now while preparing opt-in L1 P2QRH vaults', sort_order: 0 },
-      { option_key: 'stark_stratum', option_text: 'Deploy transparent hash-based ZK-STARK validity rollups paired with Stratum V2 miner-built templates for low-subsidy resilience', sort_order: 1 },
-      { option_key: 'hash_vault_fork', option_text: 'Prioritize a conservative Bitcoin L1 SLH-DSA (FIPS 205) commit-reveal soft-fork before expanding Layer-2 settlement', sort_order: 2 },
-      { option_key: 'ossify_consensus', option_text: 'Keep L1 and merge-mined L2 consensus unchanged until fault-tolerant quantum computers exceed 2,000 logical qubits', sort_order: 3 },
-    ],
-  },
-  {
-    title: 'Require single-subject bills, 72-hour public diffs, and automatic Inspector General audits to stop legislative fraud and omnibus riders?',
-    description: 'Inspector General and GAO post-enactment audits trace billions in procurement and relief fraud to waived competitive bidding, midnight omnibus riders, and opaque shell-company contractors. Tests binding ex-ante legislative integrity rules before public funds are disbursed.',
-    category: 'Governance',
-    options: [
-      { option_key: 'single_subject_ig', option_text: 'Mandate single-subject bills, 72-hour machine-readable diffs, beneficial-owner disclosure, and automatic IG audits above $10M', sort_order: 0 },
-      { option_key: 'cap_nobid_waivers', option_text: 'Cap emergency sole-source waivers at 30 days with statutory clawbacks and real-time public contract ledgers', sort_order: 1 },
-      { option_key: 'supermajority_rule', option_text: 'Allow omnibus packages only under a 2/3 supermajority emergency vote with mandatory CBO/fiscal scoring and 5-year sunset', sort_order: 2 },
-      { option_key: 'post_audit_only', option_text: 'Preserve legislative omnibus bargaining flexibility and rely on post-enactment Inspector General and DOJ prosecutions', sort_order: 3 },
-    ],
-  },
+interface SeedBallotOptionInput {
+  id?: string;
+  option_key: string;
+  option_text: string;
+  sort_order: number;
+}
+
+interface SeedBallotInput {
+  id?: string;
+  title: string;
+  description: string;
+  category: string;
+  opens_at?: string;
+  created_at?: string;
+  options: readonly SeedBallotOptionInput[];
+}
+
+const FLAGSHIP_BALLOTS: readonly SeedBallotInput[] = SEEDED_PRIORITY_BALLOTS.map((b) => ({
+  id: b.id,
+  title: b.title,
+  description: b.description,
+  category: b.category,
+  opens_at: '2026-01-01T00:00:00.000Z',
+  created_at: b.created_at,
+  options: b.options.map((o) => ({
+    id: o.id,
+    option_key: o.option_key,
+    option_text: o.option_text,
+    sort_order: o.sort_order,
+  })),
+}));
+
+const BALLOTS: readonly SeedBallotInput[] = [
+  ...FLAGSHIP_BALLOTS,
 
   // AI (2)
   {
@@ -190,15 +190,23 @@ async function seed() {
   console.log(`Seeding ${BALLOTS.length} priority ballots...`);
 
   for (const ballot of BALLOTS) {
-    // Check if already exists by title
-    const { data: existing } = await supabase
+    // Check if already exists by deterministic id or matching title (.limit(1) avoids PGRST116 on 0 or >1 rows)
+    const existingByTitle = await supabase
       .from('civic_proposals')
       .select('id')
       .eq('title', ballot.title)
       .eq('kind', 'data_poll')
-      .single();
+      .limit(1);
 
-    if (existing) {
+    const existingById = ballot.id
+      ? await supabase
+          .from('civic_proposals')
+          .select('id')
+          .eq('id', ballot.id)
+          .limit(1)
+      : { data: null };
+
+    if ((existingByTitle.data && existingByTitle.data.length > 0) || (existingById.data && existingById.data.length > 0)) {
       console.log(`  ✓ Already exists: ${ballot.title.slice(0, 60)}...`);
       continue;
     }
@@ -206,12 +214,15 @@ async function seed() {
     const { data: proposal, error: propError } = await supabase
       .from('civic_proposals')
       .insert({
+        ...(ballot.id ? { id: ballot.id } : {}),
         title: ballot.title,
         description: ballot.description,
         category: ballot.category,
         kind: 'data_poll',
         status: 'active',
         proposer_id: null, // System-seeded
+        ...(ballot.opens_at ? { opens_at: ballot.opens_at } : {}),
+        ...(ballot.created_at ? { created_at: ballot.created_at } : {}),
       })
       .select('id')
       .single();
@@ -222,6 +233,7 @@ async function seed() {
     }
 
     const options = ballot.options.map((o) => ({
+      ...(o.id ? { id: o.id } : {}),
       proposal_id: proposal.id,
       option_key: o.option_key,
       option_text: o.option_text,

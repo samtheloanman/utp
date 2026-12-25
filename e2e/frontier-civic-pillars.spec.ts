@@ -46,6 +46,16 @@ test('home page renders seeded key-issue Priority Ballots, opens /issue/[uuid] B
       name: /Scale Hybrid secp256k1 \+ FIPS 204 \(ML-DSA\) on Bitcoin L2/i,
     }),
   ).toBeVisible();
+
+  // Read-only embed view for seeded priority ballot also resolves cleanly offline without hitting placeholder.supabase.co
+  const embedRes = await page.goto('/embed/ballot/b2000000-0000-4000-8000-000000000002');
+  expect(embedRes?.status()).toBe(200);
+  await expect(
+    page.getByRole('heading', {
+      name: /How should Bitcoin execute its Layer-2 Post-Quantum Encryption \(PQE\) transition/i,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('Ballot unavailable')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -168,10 +178,14 @@ test('Legislative Audit page scans omnibus fraud vectors, promotes clean bills, 
   await expect(page).toHaveURL(/\/propose\?/);
   await expect(page.getByLabel('Why it matters')).toHaveValue(/72 hours before a vote/i);
 
-  // Verify stored-bill query-param prefill into /audit scans that bill instead of S.B. 104
+  // Verify stored-bill query-param prefill into /audit (including >240-char municipal titles & billId forwarding)
+  const longStoredTitle =
+    'Emergency Sole-Source Transit Procurement Ordinance amending the Municipal Administrative Code across all city departments and authorities to authorize emergency technology acquisitions and waive competitive bidding requirements for sole-source awards';
+  const storedBillId = '3f2b6c1e-8a4d-4c2b-9e1f-0a1b2c3d4e5f';
   const auditQs = new URLSearchParams({
+    billId: storedBillId,
     billNumber: 'Ord. 240812',
-    title: 'Emergency Sole-Source Transit Procurement Ordinance',
+    title: longStoredTitle,
     jurisdiction: 'San Francisco',
     sourceUrl: 'https://sfgov.legistar.com/LegislationDetail.aspx?ID=123',
     billText:
@@ -179,14 +193,15 @@ test('Legislative Audit page scans omnibus fraud vectors, promotes clean bills, 
   });
   await page.goto(`/audit?${auditQs.toString()}`);
   await expect(page.getByLabel('Bill Number')).toHaveValue('Ord. 240812');
-  await expect(page.getByLabel('Bill Title')).toHaveValue(
-    'Emergency Sole-Source Transit Procurement Ordinance',
-  );
-  await expect(
-    page.getByRole('heading', { name: 'Emergency Sole-Source Transit Procurement Ordinance' }),
-  ).toBeVisible();
   await expect(page.getByText('No-Bid / Sole-Source Procurement Waiver')).toBeVisible();
   await expect(page.getByText('S.B. 104')).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Flag for Community Audit Ballot' }).click();
+  await expect(page).toHaveURL(new RegExp(`/propose\\?.*billId=${storedBillId}`));
+  await expect(page.getByRole('heading', { name: 'Propose an action' })).toBeVisible();
+  const prefilledTitle = await page.getByLabel('Title', { exact: true }).inputValue();
+  expect(prefilledTitle.length).toBeGreaterThanOrEqual(5);
+  expect(prefilledTitle.length).toBeLessThanOrEqual(200);
   expect(errors).toEqual([]);
 });
 

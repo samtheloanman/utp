@@ -81,4 +81,14 @@ describe('propose page', () => {
       'Requires open competitive bidding and beneficial-ownership disclosure.',
     );
   });
+
+  it('caps prefilled query titles at 200 characters to match POST /api/propose MAX_TITLE', async () => {
+    m.params = new URLSearchParams({
+      title: 'A'.repeat(245),
+    });
+    fetchMock.mockResolvedValueOnce(json(200, { proposals: [] }));
+    const { findByText, getByLabelText } = render(<ProposePage />);
+    await findByText('No proposals yet.');
+    expect((getByLabelText('Title') as HTMLInputElement).value).toHaveLength(200);
+  });
 });

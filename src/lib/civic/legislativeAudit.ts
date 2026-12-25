@@ -106,7 +106,7 @@ const RISK_RULES: readonly RiskRule[] = [
     severity: 'high',
     penalty: 22,
     pattern:
-      /\b(inspector general[^.]{0,60}not apply|exempt from oversight|judicial review[^.]{0,40}(?:barred|not apply|precluded)|audit reporting shall not apply|self-certification without upfront verification)\b/i,
+      /\b(inspector general[^.]{0,60}not apply|without (?:independent |inspector general |oig |gao )?audit(?:s| reporting)?|exempt from (?:independent |inspector general )?(?:oversight|audits?)|judicial review[^.]{0,40}(?:barred|not apply|precluded)|audit reporting shall not apply|self-certification without upfront verification)\b/i,
     whyItMatters:
       'Disabling independent OIG/GAO audits or judicial review removes the primary check against post-enactment fraud and waste.',
     recommendedFix:
@@ -185,16 +185,35 @@ function findNonNegatedMatch(rule: RiskRule, clauses: readonly string[]): string
   return null;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_SCAN_TITLE_LEN = 240;
+const MAX_SCAN_TEXT_LEN = 20000;
+const INDEXED_RECORD_FALLBACK =
+  'Indexed legislative record; paste full statutory or amendment text from the official source link to inspect detailed clauses.';
+
+export function normalizeOptionalHttpsUrl(rawUrl: unknown): string | null {
+  if (rawUrl === undefined || rawUrl === null || rawUrl === '') {
+    return null;
+  }
+  try {
+    const parsed = new URL(String(rawUrl).trim());
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function boundBillTitle(rawTitle: string, maxLen = MAX_SCAN_TITLE_LEN): string {
+  const clean = stripTags(rawTitle);
+  return clean.length <= maxLen ? clean : clean.slice(0, maxLen).trim();
+}
+
 function parseOptionalHttpsUrl(rawUrl: unknown): { ok: true; url: string | null } | { ok: false } {
   if (rawUrl === undefined || rawUrl === null || rawUrl === '') {
     return { ok: true, url: null };
   }
-  try {
-    const parsed = new URL(String(rawUrl).trim());
-    return parsed.protocol === 'https:' ? { ok: true, url: parsed.toString() } : { ok: false };
-  } catch {
-    return { ok: false };
-  }
+  const normalized = normalizeOptionalHttpsUrl(rawUrl);
+  return normalized ? { ok: true, url: normalized } : { ok: false };
 }
 
 function evaluateCharterSafeguards(combined: string, flagIds: ReadonlySet<string>) {
@@ -326,6 +345,7 @@ export function scanLegislationIntegrity(
 }
 
 export interface BillAuditPrefillSource {
+  id?: string | null;
   number?: string | null;
   title: string;
   place?: string | null;
@@ -341,22 +361,13 @@ export interface BillAuditActionSummary {
   chamber?: string | null;
 }
 
-export function buildBillAuditHref(
+function assembleStoredBillText(
   bill: BillAuditPrefillSource,
-  actions: readonly BillAuditActionSummary[] = [],
+  actions: readonly BillAuditActionSummary[],
+  maxLen: number,
 ): string {
-  const params = new URLSearchParams();
-  const billNumber = bill.number?.trim() ?? '';
-  const title = bill.title.trim();
-  const jurisdiction = bill.place?.trim() ?? '';
-  const sourceUrl = bill.sourceUrl?.trim() ?? '';
-  const officialSummary = bill.summaryOfficial?.trim() ?? '';
-
-  if (billNumber) params.set('billNumber', billNumber);
-  params.set('title', title);
-  if (jurisdiction) params.set('jurisdiction', jurisdiction);
-  if (sourceUrl.startsWith('https://')) params.set('sourceUrl', sourceUrl);
-
+  const fullTitle = stripTags(bill.title);
+  const officialSummary = bill.summaryOfficial ? stripTags(bill.summaryOfficial) : '';
   const actionClause =
     actions.length > 0
       ? `Confirmed legislative actions: ${actions
@@ -367,16 +378,52 @@ export function buildBillAuditHref(
         ? `Latest confirmed action: ${bill.lastActionText.trim()}.`
         : '';
 
-  const textParts = [
-    officialSummary || `${title}.`,
+  const includeFullTitle = !officialSummary || fullTitle.length > MAX_SCAN_TITLE_LEN;
+  const parts = [
+    includeFullTitle ? `${fullTitle}.` : '',
+    officialSummary,
     bill.status?.trim() ? `Status: ${bill.status.trim()}.` : '',
     actionClause,
-    officialSummary
-      ? ''
-      : 'Indexed legislative record; paste full statutory or amendment text from the official source link to inspect detailed clauses.',
   ].filter(Boolean);
 
-  params.set('billText', textParts.join(' ').slice(0, 1800));
+  let assembled = parts.join(' ').trim();
+  if (!officialSummary || assembled.length < 40) {
+    assembled = [assembled, INDEXED_RECORD_FALLBACK].filter(Boolean).join(' ');
+  }
+  return assembled.slice(0, maxLen);
+}
+
+export function prepareStoredBillScanInput(
+  bill: BillAuditPrefillSource,
+  actions: readonly BillAuditActionSummary[] = [],
+): ScanLegislationInput {
+  return {
+    billNumber: bill.number?.trim() || undefined,
+    title: boundBillTitle(bill.title, MAX_SCAN_TITLE_LEN),
+    jurisdiction: bill.place?.trim() || 'Stored Jurisdiction',
+    sourceUrl: normalizeOptionalHttpsUrl(bill.sourceUrl) ?? undefined,
+    billText: assembleStoredBillText(bill, actions, MAX_SCAN_TEXT_LEN),
+  };
+}
+
+export function buildBillAuditHref(
+  bill: BillAuditPrefillSource,
+  actions: readonly BillAuditActionSummary[] = [],
+): string {
+  const params = new URLSearchParams();
+  const billId = bill.id?.trim() ?? '';
+  const billNumber = bill.number?.trim() ?? '';
+  const boundedTitle = boundBillTitle(bill.title, MAX_SCAN_TITLE_LEN);
+  const jurisdiction = bill.place?.trim() ?? '';
+  const safeSourceUrl = normalizeOptionalHttpsUrl(bill.sourceUrl);
+
+  if (UUID_RE.test(billId)) params.set('billId', billId);
+  if (billNumber) params.set('billNumber', billNumber);
+  params.set('title', boundedTitle);
+  if (jurisdiction) params.set('jurisdiction', jurisdiction);
+  if (safeSourceUrl) params.set('sourceUrl', safeSourceUrl);
+
+  params.set('billText', assembleStoredBillText(bill, actions, 1800));
   return `/audit?${params.toString()}`;
 }
 

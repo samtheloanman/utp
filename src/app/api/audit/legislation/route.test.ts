@@ -34,6 +34,33 @@ describe('/api/audit/legislation route', () => {
     expect(data.storedBillAudits[0].report.integrityScore).toBeGreaterThanOrEqual(80);
   });
 
+  it('GET audits stored bills even when titles exceed 240 chars or summaryOfficial exceeds 20,000 chars', async () => {
+    const longTitle =
+      'Ordinance amending the Administrative Code across multiple municipal departments to authorize capital contracts and ' +
+      'waive competitive bidding requirements for sole-source technology awards without Inspector General audit reporting across all city boards and commissions';
+    expect(longTitle.length).toBeGreaterThan(240);
+
+    listStoredBills.mockResolvedValue([
+      {
+        id: 'bill-long-1',
+        number: 'Ord. 240900',
+        title: longTitle,
+        status: 'Introduced',
+        sourceUrl: 'HTTPS://sfgov.legistar.com/LegislationDetail.aspx?ID=900',
+        updatedAt: '2026-12-20',
+        place: 'San Francisco',
+        summaryOfficial: `${'Detailed procurement clause section. '.repeat(650)}Sole-source waiver clause.`,
+      },
+    ]);
+
+    const res = await GET();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.storedBillAudits).toHaveLength(1);
+    const flagIds = data.storedBillAudits[0].report.flags.map((f: { id: string }) => f.id);
+    expect(flagIds).toContain('no-bid-procurement-waiver');
+  });
+
   it('POST scans new legislation for fraud/corruption risk indicators and rejects invalid inputs', async () => {
     const invalid = new NextRequest('http://localhost:3000/api/audit/legislation', {
       method: 'POST',

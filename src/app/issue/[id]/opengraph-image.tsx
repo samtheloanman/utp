@@ -1,5 +1,7 @@
 import React from 'react';
 import { ImageResponse } from 'next/og';
+import { findSeededPriorityBallot } from '@/data/priorityBallots';
+import { hasLiveSupabaseEnv, isPlaceholderSupabaseClient } from '@/lib/civic/voterSession';
 import { supabase } from '@/lib/supabase';
 import { ISSUES } from '@/lib/data';
 import {
@@ -29,30 +31,55 @@ export default async function IssueOpenGraphImage({
   let statusLabel = 'Off-chain sentiment';
 
   if (UUID_RE.test(id)) {
-    const { data: ballot } = await supabase
-      .from('civic_proposals')
-      .select(
-        `
-        id,
-        title,
-        category,
-        status,
-        civic_proposal_options (
-          option_text,
-          vote_count
-        )
-      `,
-      )
-      .eq('id', id)
-      .maybeSingle();
+    let ballot: {
+      title: string;
+      category: string | null;
+      status: string;
+      civic_proposal_options: ReadonlyArray<{ option_text: string; vote_count: number }>;
+    } | null = null;
+
+    if (!isPlaceholderSupabaseClient(supabase)) {
+      try {
+        const { data, error } = await supabase
+          .from('civic_proposals')
+          .select(
+            `
+            id,
+            title,
+            category,
+            status,
+            civic_proposal_options (
+              option_text,
+              vote_count
+            )
+          `,
+          )
+          .eq('id', id)
+          .maybeSingle();
+        if (!error && data) {
+          ballot = data as unknown as typeof ballot;
+        }
+      } catch {
+        ballot = null;
+      }
+    }
+
+    if (!ballot && !hasLiveSupabaseEnv()) {
+      const seeded = findSeededPriorityBallot(id);
+      if (seeded) {
+        ballot = {
+          title: seeded.title,
+          category: seeded.category,
+          status: seeded.status,
+          civic_proposal_options: seeded.options,
+        };
+      }
+    }
 
     if (ballot && isPublicBallotStatus(ballot.status)) {
       title = ballot.title;
       category = ballot.category;
-      const rawOptions = (ballot.civic_proposal_options ?? []) as Array<{
-        option_text: string;
-        vote_count: number;
-      }>;
+      const rawOptions = ballot.civic_proposal_options ?? [];
       totalVotes = rawOptions.reduce((sum, o) => sum + (o.vote_count ?? 0), 0);
       options = rawOptions
         .slice()

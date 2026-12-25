@@ -235,3 +235,8 @@ export const SEEDED_PRIORITY_BALLOTS: readonly SeededPriorityBallot[] = [
     ],
   },
 ] as const;
+
+export function findSeededPriorityBallot(id: string): SeededPriorityBallot | null {
+  const target = id.trim().toLowerCase();
+  return SEEDED_PRIORITY_BALLOTS.find((b) => b.id.toLowerCase() === target) ?? null;
+}
