@@ -55,19 +55,22 @@ export function LegislativeAuditClient() {
 
   useEffect(() => {
     if (typeof fetch !== 'function') return;
-    let active = true;
-    fetch('/api/audit/legislation')
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    fetch('/api/audit/legislation', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { storedBillAudits?: StoredBillAuditEntry[] } | null) => {
-        if (active && Array.isArray(data?.storedBillAudits)) {
+        if (!controller.signal.aborted && Array.isArray(data?.storedBillAudits)) {
           setStoredAudits(data.storedBillAudits);
         }
       })
       .catch(() => {
         /* Fallback cleanly when offline */
-      });
+      })
+      .finally(() => clearTimeout(timer));
     return () => {
-      active = false;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, []);
 
@@ -323,8 +326,17 @@ export function LegislativeAuditClient() {
                       fontSize: '0.78rem',
                       fontWeight: 700,
                       background:
-                        report.riskTier === 'Low' ? 'var(--for-soft)' : 'var(--against-soft)',
-                      color: report.riskTier === 'Low' ? 'var(--for)' : 'var(--against)',
+                        report.riskTier === 'Low'
+                          ? 'var(--for-soft)'
+                          : report.riskTier === 'Moderate'
+                            ? 'var(--accent-soft)'
+                            : 'var(--against-soft)',
+                      color:
+                        report.riskTier === 'Low'
+                          ? 'var(--for)'
+                          : report.riskTier === 'Moderate'
+                            ? 'var(--ink)'
+                            : 'var(--against)',
                     }}
                   >
                     {report.riskTier}
@@ -425,6 +437,10 @@ export function LegislativeAuditClient() {
                     report.flags.length > 0
                       ? `Demand Integrity Audit: ${report.title}`
                       : `Endorse Clean Bill: ${report.title}`,
+                  )}&description=${encodeURIComponent(
+                    report.flags.length > 0
+                      ? `Integrity Score ${report.integrityScore}/100 (${report.riskTier}). Triggered vectors: ${report.flags.map((f) => f.vector).join('; ')}.`
+                      : `Clean Single-Subject Legislation (${report.integrityScore}/100). Safeguards: ${report.positiveSafeguards.join(', ')}.`,
                   )}${report.sourceUrl ? `&sourceUrl=${encodeURIComponent(report.sourceUrl)}` : ''}`}
                   className="btn btn-primary btn-sm"
                 >
@@ -684,7 +700,7 @@ export function LegislativeAuditClient() {
                   </button>
 
                   <Link
-                    href={`/propose?title=${encodeURIComponent(bill.title)}&sourceUrl=${encodeURIComponent(bill.sourceUrl)}`}
+                    href={`/propose?title=${encodeURIComponent(bill.title)}&sourceUrl=${encodeURIComponent(bill.sourceUrl)}&description=${encodeURIComponent(bill.plainSummary)}`}
                     className="btn btn-primary btn-sm"
                   >
                     Sponsor on Community Ballot →

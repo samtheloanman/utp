@@ -38,17 +38,17 @@ Strict one-way module layering (`docs/CODING_STANDARDS.md`):
    - Honest Chain 31 (Rootstock Testnet) deployed contract ledger (`deployments/rskTestnet.json`) + explicit Chain 30 Mainnet & PQE gates.
    - UTXO quantum exposure taxonomy + Hybrid `secp256k1` + NIST FIPS 204 (ML-DSA) / FIPS 205 (SLH-DSA) + ZK batch anchor architecture (`GovernancePlugin.castVoteHybrid` + `VoteAnchor`).
    - Deterministic AutoResearch comparator scoring candidate Bitcoin L2, PQE, and hash-power verification architectures across weighted threat scenarios.
-3. **Hosted Debates Arena (`/debates`, `/api/debates`, `debateArena.ts`, `DebateArenaClient.tsx`)**:
+3. **Hosted Debates Arena (`/debates`, `/api/debates`, `debateArena.ts`, `DebateArenaClient.tsx`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
    - Host-a-Debate submission + structured cited argument rounds (`for`, `against`, `synthesis`) requiring valid `https://` source citations, enriched automatically with `src/lib/bias-map.ts` source profiles.
-   - Pre-debate vs. Post-debate opinion-shift stance tracker (`Off-chain sentiment`).
+   - Pre-debate vs. Post-debate opinion-shift stance tracker (`Off-chain sentiment`) backed by PostgreSQL RLS + `SECURITY DEFINER` RPCs (`list_hosted_debates`, `create_hosted_debate`, `add_hosted_debate_argument`, `record_hosted_debate_stance`) with keyed HMAC voter-commitment deduplication/stance-replacement and zero raw IP storage.
 4. **Past Enacted Legislation Fraud/Corruption Audit (`/audit`, `/api/audit/legislation`, `legislativeAudit.ts`)**:
    - Post-enactment audit dossiers grounded in Inspector General (OIG) and GAO records showing oversight gaps, procurement waiver abuse, and statutory remedies.
 5. **New Legislation Fraud & Corruption Risk Scanner (`/audit`, `/api/audit/legislation`)**:
-   - Deterministic 6-vector clause & process risk analyzer (omnibus rider bundling, no-bid procurement waivers, missing IG/sunset clauses, special-interest carve-outs, beneficial-ownership opacity, missing fiscal notes) returning an explainable `0–100` Integrity Score.
+   - Deterministic 6-vector clause & process risk analyzer (omnibus rider bundling, no-bid procurement waivers, missing IG/sunset clauses, special-interest carve-outs, beneficial-ownership opacity, missing fiscal notes) with clause-level negation/prohibition guards so anti-corruption bills banning omnibus riders or capping emergency sole-source waivers are never false-positived.
 6. **People-First Legislation Promoter (`/audit`, `/propose`, `/bills`)**:
-   - 5-point People's Charter scorecard, clean-bill showcase, copyable cited citizen brief, and `/propose` prefill integration.
-7. **Community Left–Right Spectrum Meter (`/api/polls/spectrum`, `spectrumPolling.ts`, `LeftRightMeter.tsx`)**:
-   - 5-band political spectrum calibration (`Left`, `Center-Left`, `Center`, `Center-Right`, `Right`) computing Raw Tally, Equal-Band Reweighted Tally, Sample Balance Index, and Cross-Spectrum Bridging Consensus Score (`Off-chain sentiment · Spectrum-calibrated`).
+   - 5-point People's Charter scorecard, clean-bill showcase, copyable cited citizen brief, and full `/propose` title + sourceUrl + description prefill integration.
+7. **Community Left–Right Spectrum Meter (`/api/polls/spectrum`, `spectrumPolling.ts`, `LeftRightMeter.tsx`, `20261225120000_hosted_debates_and_spectrum_polls.sql`)**:
+   - 5-band political spectrum calibration (`Left`, `Center-Left`, `Center`, `Center-Right`, `Right`) computing Raw Tally, Equal-Band Reweighted Tally, Sample Balance Index, and Cross-Spectrum Bridging Consensus Score (`Off-chain sentiment · Spectrum-calibrated`), backed by PostgreSQL RLS + `cast_spectrum_poll_vote` RPC with per-voter HMAC deduplication/vote-replacement.
 8. **Frontier Frontend & Interactive Civic Deck (`/deck`, `utp-visual-explainer.html`, `/`, `TopBar`)**:
    - Interactive 8-slide civic glass-teal presentation at `/deck` with keyboard navigation, live architecture telemetry, and zero retired dark/purple `uBTC` tokens across both `/deck` and `utp-visual-explainer.html`.
 

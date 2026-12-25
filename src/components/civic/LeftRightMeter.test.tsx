@@ -54,9 +54,12 @@ describe('LeftRightMeter component', () => {
     render(<LeftRightMeter />);
 
     expect(screen.getByText(/Off-chain sentiment · Spectrum-calibrated/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Center-Right/i })).toBeInTheDocument();
+    const centerRightRadio = screen.getByRole('radio', { name: /Center-Right/i });
+    expect(centerRightRadio).toBeInTheDocument();
+    expect(centerRightRadio).toHaveAttribute('aria-checked', 'false');
 
-    fireEvent.click(screen.getByRole('button', { name: /Center-Right/i }));
+    fireEvent.click(centerRightRadio);
+    expect(centerRightRadio).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('button', { name: /Raw Tally/i }));
 
     const voteButtons = screen.getAllByRole('button', {

@@ -52,4 +52,25 @@ describe('/api/autoresearch/bitcoin route', () => {
     expect(body.utxoExposure.riskLevel).toBe('quantum-hardened');
     expect(body.evaluation.recommended.weightedScore).toBeGreaterThan(0);
   });
+
+  it('rejects array payloads and non-numeric or out-of-range [0,100] weights at the API edge', async () => {
+    const arrayBody = new NextRequest('http://localhost:3000/api/autoresearch/bitcoin', {
+      method: 'POST',
+      body: JSON.stringify([]),
+    });
+    expect((await POST(arrayBody)).status).toBe(400);
+
+    const badWeightPost = new NextRequest('http://localhost:3000/api/autoresearch/bitcoin', {
+      method: 'POST',
+      body: JSON.stringify({
+        weights: { quantumUrgency: -15 },
+      }),
+    });
+    expect((await POST(badWeightPost)).status).toBe(400);
+
+    const nanWeightGet = new NextRequest(
+      'http://localhost:3000/api/autoresearch/bitcoin?quantumUrgency=not-a-number',
+    );
+    expect((await GET(nanWeightGet)).status).toBe(400);
+  });
 });

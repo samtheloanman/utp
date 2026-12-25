@@ -333,11 +333,21 @@ export function DeckClient() {
             {SLIDES.map((s, idx) => (
               <article
                 key={s.num}
+                role="button"
+                tabIndex={0}
+                aria-label={`${s.num} · ${s.tag}: ${s.title}`}
                 className="panel panel-pad"
                 style={{ cursor: 'pointer' }}
                 onClick={() => {
                   setIndex(idx);
                   setGridView(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIndex(idx);
+                    setGridView(false);
+                  }
                 }}
               >
                 <span className="mono" style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--primary-deep)' }}>

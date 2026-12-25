@@ -30,7 +30,9 @@ function ProposeForm() {
   const [title, setTitle] = useState(params.get('title') ?? '');
   const [sourceUrl, setSourceUrl] = useState(params.get('sourceUrl') ?? '');
   const billId = params.get('billId');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(
+    () => (params.get('description') ?? '').slice(0, 2000),
+  );
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [proposals, setProposals] = useState<Proposal[]>([]);

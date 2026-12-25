@@ -44,22 +44,28 @@ export function DebateArenaClient() {
   const [argSpeaker, setArgSpeaker] = useState('');
   const [argClaim, setArgClaim] = useState('');
   const [argSourceUrl, setArgSourceUrl] = useState('');
+  const [selectedStances, setSelectedStances] = useState<
+    Record<string, { pre?: 'for' | 'against' | 'unsure'; post?: 'for' | 'against' | 'unsure' }>
+  >({});
 
   useEffect(() => {
     if (typeof fetch !== 'function') return;
-    let active = true;
-    fetch('/api/debates')
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    fetch('/api/debates', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { debates?: DebateWithShift[] } | null) => {
-        if (active && Array.isArray(data?.debates) && data.debates.length > 0) {
+        if (!controller.signal.aborted && Array.isArray(data?.debates) && data.debates.length > 0) {
           setDebates(data.debates);
         }
       })
       .catch(() => {
         /* Keep seeded flagship debates when offline */
-      });
+      })
+      .finally(() => clearTimeout(timer));
     return () => {
-      active = false;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, []);
 
@@ -82,6 +88,7 @@ export function DebateArenaClient() {
       const res = await fetch('/api/debates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           action: 'host',
           title,
@@ -128,6 +135,7 @@ export function DebateArenaClient() {
       const res = await fetch('/api/debates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           action: 'argument',
           debateId: current.id,
@@ -164,6 +172,7 @@ export function DebateArenaClient() {
       const res = await fetch('/api/debates', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           action: 'stance',
           debateId: current.id,
@@ -175,13 +184,22 @@ export function DebateArenaClient() {
         debate?: DebateWithShift;
         error?: string;
       } | null;
-      if (res.ok && body?.debate) {
-        replaceDebate(body.debate);
+      if (!res.ok || !body?.debate) {
         setNotice({
-          ok: true,
-          text: `${phase === 'pre' ? 'Pre-debate' : 'Post-debate'} off-chain stance recorded (${choice.toUpperCase()}).`,
+          ok: false,
+          text: body?.error ?? 'Could not record stance. Try again.',
         });
+        return;
       }
+      replaceDebate(body.debate);
+      setSelectedStances((prev) => ({
+        ...prev,
+        [current.id]: { ...prev[current.id], [phase]: choice },
+      }));
+      setNotice({
+        ok: true,
+        text: `${phase === 'pre' ? 'Pre-debate' : 'Post-debate'} off-chain stance recorded (${choice.toUpperCase()}).`,
+      });
     } catch {
       setNotice({ ok: false, text: 'Could not record stance.' });
     } finally {
@@ -455,15 +473,26 @@ export function DebateArenaClient() {
               Before Reading Arguments ({current.opinionShift.preTotal} voices · Off-chain)
             </div>
             <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => recordStance('pre', 'for')}>
-                For ({current.opinionShift.preForPct}%)
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => recordStance('pre', 'against')}>
-                Against ({current.opinionShift.preAgainstPct}%)
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => recordStance('pre', 'unsure')}>
-                Unsure
-              </button>
+              {(['for', 'against', 'unsure'] as const).map((choice) => {
+                const chosen = selectedStances[current.id]?.pre === choice;
+                const label =
+                  choice === 'for'
+                    ? `For (${current.opinionShift.preForPct}%)`
+                    : choice === 'against'
+                      ? `Against (${current.opinionShift.preAgainstPct}%)`
+                      : 'Unsure';
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    aria-pressed={chosen}
+                    className={chosen ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+                    onClick={() => recordStance('pre', choice)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -479,15 +508,26 @@ export function DebateArenaClient() {
               After Reading Arguments ({current.opinionShift.postTotal} voices · Off-chain)
             </div>
             <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => recordStance('post', 'for')}>
-                For ({current.opinionShift.postForPct}%)
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => recordStance('post', 'against')}>
-                Against ({current.opinionShift.postAgainstPct}%)
-              </button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => recordStance('post', 'unsure')}>
-                Unsure
-              </button>
+              {(['for', 'against', 'unsure'] as const).map((choice) => {
+                const chosen = selectedStances[current.id]?.post === choice;
+                const label =
+                  choice === 'for'
+                    ? `For (${current.opinionShift.postForPct}%)`
+                    : choice === 'against'
+                      ? `Against (${current.opinionShift.postAgainstPct}%)`
+                      : 'Unsure';
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    aria-pressed={chosen}
+                    className={chosen ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+                    onClick={() => recordStance('post', choice)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

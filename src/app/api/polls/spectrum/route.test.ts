@@ -46,7 +46,32 @@ describe('/api/polls/spectrum route', () => {
     });
     const goodRes = await POST(goodReq);
     expect(goodRes.status).toBe(200);
+    const cookieHeader = goodRes.headers.get('set-cookie') ?? '';
+    expect(cookieHeader).toContain('utp_civic_voter=');
+    const voterCookie = cookieHeader.split(';')[0];
     const updated = await goodRes.json();
     expect(updated.poll.totalVoices).toBe(initialVoices + 1);
+
+    // Same voter switching option/band replaces their prior vote instead of inflating totalVoices
+    const changeReq = new NextRequest('http://localhost:3000/api/polls/spectrum', {
+      method: 'POST',
+      headers: { cookie: voterCookie },
+      body: JSON.stringify({
+        pollId: 'poll-ai-legislation-model',
+        optionId: 'ai-opt-compute-license',
+        band: 'center-left',
+      }),
+    });
+    const changeRes = await POST(changeReq);
+    expect(changeRes.status).toBe(200);
+    const afterChange = await changeRes.json();
+    expect(afterChange.poll.totalVoices).toBe(initialVoices + 1);
+
+    // Array body rejected at edge
+    const arrReq = new NextRequest('http://localhost:3000/api/polls/spectrum', {
+      method: 'POST',
+      body: JSON.stringify([]),
+    });
+    expect((await POST(arrReq)).status).toBe(400);
   });
 });

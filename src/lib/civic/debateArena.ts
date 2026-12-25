@@ -105,6 +105,7 @@ export function getSeededHostedDebates(): HostedDebate[] {
 }
 
 let activeDebatesState: HostedDebate[] = getSeededHostedDebates();
+let stanceChoicesByVoter = new Map<string, 'for' | 'against' | 'unsure'>();
 
 export function getActiveDebatesStore(): HostedDebate[] {
   return activeDebatesState;
@@ -116,6 +117,49 @@ export function setActiveDebatesStore(next: HostedDebate[]): void {
 
 export function resetDebateArenaForTests(): void {
   activeDebatesState = getSeededHostedDebates();
+  stanceChoicesByVoter = new Map();
+}
+
+export function buildCollisionFreeDebateId(title: string): string {
+  const slugBase = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 42);
+  const nonce = globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+  return `${slugBase || 'debate'}-${nonce}`;
+}
+
+export function recordDebateStanceInMemory(
+  debates: readonly HostedDebate[],
+  debateId: string,
+  phase: 'pre' | 'post',
+  choice: 'for' | 'against' | 'unsure',
+  voterKey: string,
+): HostedDebate | null {
+  const target = debates.find((d) => d.id === debateId);
+  if (!target) return null;
+
+  const dedupKey = `${debateId}:${phase}:${voterKey}`;
+  const previousChoice = stanceChoicesByVoter.get(dedupKey);
+  if (previousChoice === choice) {
+    return target;
+  }
+
+  const baseTally = phase === 'pre' ? { ...target.preTally } : { ...target.postTally };
+  if (previousChoice) {
+    baseTally[previousChoice] = Math.max(0, baseTally[previousChoice] - 1);
+  }
+  baseTally[choice] += 1;
+  stanceChoicesByVoter.set(dedupKey, choice);
+
+  const updated: HostedDebate = {
+    ...target,
+    preTally: phase === 'pre' ? baseTally : { ...target.preTally },
+    postTally: phase === 'post' ? baseTally : { ...target.postTally },
+  };
+  setActiveDebatesStore(debates.map((d) => (d.id === debateId ? updated : d)));
+  return updated;
 }
 
 export interface ValidatedNewDebate {
@@ -134,7 +178,7 @@ export interface ValidatedNewDebate {
 export function validateNewDebateInput(
   raw: unknown,
 ): { ok: true; value: ValidatedNewDebate } | { ok: false; error: string } {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: 'Request payload must be a JSON object' };
   }
   const b = raw as Record<string, unknown>;
@@ -159,7 +203,12 @@ export function validateNewDebateInput(
 
   const openingFor = typeof b.openingFor === 'string' ? stripMarkup(b.openingFor) : '';
   const openingAgainst = typeof b.openingAgainst === 'string' ? stripMarkup(b.openingAgainst) : '';
-  if (openingFor.length < 15 || openingFor.length > 1000 || openingAgainst.length < 15 || openingAgainst.length > 1000) {
+  if (
+    openingFor.length < 15 ||
+    openingFor.length > 1000 ||
+    openingAgainst.length < 15 ||
+    openingAgainst.length > 1000
+  ) {
     return { ok: false, error: 'Both Opening For and Opening Against claims require 15–1000 characters' };
   }
 
@@ -198,7 +247,7 @@ export interface ValidatedDebateArgument {
 export function validateDebateArgumentInput(
   raw: unknown,
 ): { ok: true; value: ValidatedDebateArgument } | { ok: false; error: string } {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, error: 'Request payload must be a JSON object' };
   }
   const b = raw as Record<string, unknown>;

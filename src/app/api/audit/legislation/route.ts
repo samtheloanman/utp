@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guardRequest } from '@/lib/edgeGuard';
+import { supabase } from '@/lib/supabase';
 import { listStoredBills } from '@/lib/civic/storedBills';
+import { hasLiveSupabaseEnv } from '@/lib/civic/voterSession';
 import {
   getEnactedAuditDossiers,
   getPromotedCleanLegislation,
@@ -8,16 +10,42 @@ import {
   type StoredBillAuditEntry,
 } from '@/lib/civic/legislativeAudit';
 
+async function loadOfficialSummaries(billIds: readonly string[]): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  if (billIds.length === 0 || !hasLiveSupabaseEnv() || typeof supabase?.from !== 'function') {
+    return map;
+  }
+  try {
+    const { data } = await supabase
+      .from('bills')
+      .select('id, summary_official')
+      .in('id', [...billIds]);
+    for (const row of (data ?? []) as Array<{ id: string; summary_official?: string | null }>) {
+      if (row.summary_official && row.summary_official.trim().length > 0) {
+        map.set(row.id, row.summary_official.trim());
+      }
+    }
+  } catch {
+    /* Non-fatal: fall back to indexed action metadata */
+  }
+  return map;
+}
+
 async function scanRecentStoredBills(): Promise<StoredBillAuditEntry[]> {
   try {
     const bills = await listStoredBills(10);
+    const summaries = await loadOfficialSummaries(bills.map((b) => b.id));
     const results: StoredBillAuditEntry[] = [];
     for (const bill of bills) {
+      const officialSummary = summaries.get(bill.id);
       const syntheticText = [
         bill.title,
+        officialSummary ?? '',
         bill.status ? `Status: ${bill.status}.` : '',
         bill.lastActionText ? `Latest confirmed action: ${bill.lastActionText}.` : '',
-        'Official legislative record indexed for citizen transparency review.',
+        officialSummary
+          ? ''
+          : 'Metadata-only scan: full statutory text not yet indexed.',
       ]
         .filter(Boolean)
         .join(' ');

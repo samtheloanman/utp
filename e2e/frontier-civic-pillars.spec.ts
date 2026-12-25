@@ -1,6 +1,8 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, test } from '@playwright/test';
 
-test('home page renders Frontier Launchpad and records a Left-Right Spectrum Meter vote', async ({
+test('home page renders Frontier Launchpad and records a deduplicated Left-Right Spectrum Meter vote', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -16,7 +18,10 @@ test('home page renders Frontier Launchpad and records a Left-Right Spectrum Met
     }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: /Center-Right/i }).click();
+  const centerRightRadio = page.getByRole('radio', { name: /Center-Right/i });
+  await centerRightRadio.click();
+  await expect(centerRightRadio).toHaveAttribute('aria-checked', 'true');
+
   await page
     .getByRole('button', { name: /Audit consequential high-risk deployments/i })
     .first()
@@ -68,7 +73,7 @@ test('Bitcoin L2 & PQE AutoResearch page diagnoses UTXO Shor risk and ranks prot
   expect(errors).toEqual([]);
 });
 
-test('Hosted Debates Floor hosts a cited debate and records persuasion stance', async ({
+test('Hosted Debates Floor hosts a cited debate and records neutral-default persuasion stance', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -101,10 +106,15 @@ test('Hosted Debates Floor hosts a cited debate and records persuasion stance', 
   await expect(
     page.getByText('Hosted debate published with cited opening theses.'),
   ).toBeVisible();
+
+  const againstBtns = page.getByRole('button', { name: /^Against \(\d+%\)$/i });
+  await againstBtns.nth(1).click();
+  await expect(page.getByText(/Post-debate off-chain stance recorded \(AGAINST\)/i)).toBeVisible();
+  await expect(againstBtns.nth(1)).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
 
-test('Legislative Audit page scans omnibus fraud vectors, reviews past OIG audits, and promotes clean bills', async ({
+test('Legislative Audit page scans omnibus fraud vectors, promotes clean bills, and prefills /propose description', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -125,10 +135,14 @@ test('Legislative Audit page scans omnibus fraud vectors, reviews past OIG audit
   await page.getByRole('tab', { name: /Promote Clean Legislation/i }).click();
   await page.getByRole('button', { name: /Endorse Clean Bill/i }).first().click();
   await expect(page.getByRole('button', { name: /Endorsed/i }).first()).toBeVisible();
+
+  await page.getByRole('link', { name: /Sponsor on Community Ballot/i }).first().click();
+  await expect(page).toHaveURL(/\/propose\?/);
+  await expect(page.getByLabel('Why it matters')).toHaveValue(/72 hours before a vote/i);
   expect(errors).toEqual([]);
 });
 
-test('Interactive Civic Deck navigates slides via buttons and keyboard arrows', async ({
+test('Interactive Civic Deck navigates slides via buttons, keyboard arrows, and keyboard overview cards', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -145,8 +159,31 @@ test('Interactive Civic Deck navigates slides via buttons and keyboard arrows', 
   await expect(page.getByText('Slide 3 of 8')).toBeVisible();
 
   await page.getByRole('button', { name: 'All Slides' }).click();
+  const slide7Card = page.getByRole('button', { name: /07 · Pillar 7/i });
+  await slide7Card.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Slide 7 of 8')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Static utp-visual-explainer.html renders canonical civic glass-teal tokens in browser with zero errors', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  const fileUrl = pathToFileURL(path.resolve(process.cwd(), 'utp-visual-explainer.html')).toString();
+  await page.goto(fileUrl);
+
   await expect(
-    page.getByRole('heading', { name: 'Community Left–Right Spectrum Meter & Bridging Consensus' }),
+    page.getByRole('heading', {
+      name: /Evidence-First Democracy & Quantum-Ready Bitcoin L2 Governance/i,
+    }),
   ).toBeVisible();
+  await expect(page.getByText('0xda0839a871c0D882669a689ad847562f9Bc0cfE4')).toBeVisible();
+
+  const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  // #F4F8F9 -> rgb(244, 248, 249)
+  expect(bodyBg).toBe('rgb(244, 248, 249)');
   expect(errors).toEqual([]);
 });

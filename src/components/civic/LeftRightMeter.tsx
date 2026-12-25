@@ -25,20 +25,23 @@ export function LeftRightMeter({ autoSync = true }: LeftRightMeterProps) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!autoSync) return;
-    let mounted = true;
-    fetch('/api/polls/spectrum')
+    if (!autoSync || typeof fetch !== 'function') return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    fetch('/api/polls/spectrum', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { polls?: unknown } | null) => {
-        if (mounted && Array.isArray(data?.polls) && data.polls.length > 0) {
+        if (!controller.signal.aborted && Array.isArray(data?.polls) && data.polls.length > 0) {
           setSummaries(data.polls as SpectrumPollSummary[]);
         }
       })
       .catch(() => {
         /* Fallback to seeded deterministic summaries */
-      });
+      })
+      .finally(() => clearTimeout(timer));
     return () => {
-      mounted = false;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, [autoSync]);
 
@@ -53,6 +56,7 @@ export function LeftRightMeter({ autoSync = true }: LeftRightMeterProps) {
       const res = await fetch('/api/polls/spectrum', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(8000),
         body: JSON.stringify({
           pollId: poll.id,
           optionId,
@@ -193,7 +197,8 @@ export function LeftRightMeter({ autoSync = true }: LeftRightMeterProps) {
               <button
                 key={band.key}
                 type="button"
-                aria-pressed={active}
+                role="radio"
+                aria-checked={active}
                 onClick={() => setSelectedBand(band.key)}
                 style={{
                   padding: '0.5rem 0.65rem',

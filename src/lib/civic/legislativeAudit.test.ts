@@ -82,4 +82,53 @@ describe('Legislative Fraud/Corruption Audit & People-First Promoter', () => {
     expect(brief).toContain(cleanBills[0].sourceUrl);
     expect(brief).toContain('Why it serves the public:');
   });
+
+  it('does not trigger false-positive flags on anti-corruption bills that ban omnibus riders or prohibit/cap sole-source waivers', () => {
+    for (const clean of getPromotedCleanLegislation()) {
+      const res = scanLegislationIntegrity({
+        billNumber: clean.billNumber,
+        title: clean.title,
+        jurisdiction: clean.jurisdiction,
+        sourceUrl: clean.sourceUrl,
+        billText: `${clean.plainSummary} ${clean.publicBenefits.join(' ')}`,
+      });
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(res.report.flags).toEqual([]);
+      }
+    }
+
+    const antiCorruption = scanLegislationIntegrity({
+      billNumber: 'H.R. 410',
+      title: 'Clean Contracting & Omnibus Prohibition Act',
+      jurisdiction: 'US Federal',
+      sourceUrl: 'https://www.congress.gov/',
+      billText:
+        'Single-subject act mandating open competitive bidding on all contracts over $50,000. Sole-source and no-bid contracts are strictly prohibited, and emergency sole-source waivers are capped at 90 days. Unrelated omnibus riders are banned. Requires beneficial ownership disclosure, CBO cost estimate, independent audit, and 5-year sunset.',
+    });
+    expect(antiCorruption.ok).toBe(true);
+    if (antiCorruption.ok) {
+      expect(antiCorruption.report.flags).toEqual([]);
+      expect(antiCorruption.report.peoplesCharter.isCleanBillCandidate).toBe(true);
+      expect(antiCorruption.report.integrityScore).toBe(100);
+    }
+  });
+
+  it('detects anonymous LLC / shell-company opacity, <72h rushed floor votes, and rejects array payloads', () => {
+    expect(scanLegislationIntegrity([]).ok).toBe(false);
+
+    const shellAndRush = scanLegislationIntegrity({
+      billNumber: 'S.B. 882',
+      title: 'Accelerated Development Grant Act',
+      jurisdiction: 'State Legislature',
+      billText:
+        'Disburses $75,000,000 in direct development grants to an anonymous LLC or shell company without beneficial ownership disclosure, scheduled 6 hours before floor vote.',
+    });
+    expect(shellAndRush.ok).toBe(true);
+    if (shellAndRush.ok) {
+      const ids = shellAndRush.report.flags.map((f) => f.id);
+      expect(ids).toContain('beneficial-owner-opacity');
+      expect(ids).toContain('omnibus-rider-rush');
+    }
+  });
 });

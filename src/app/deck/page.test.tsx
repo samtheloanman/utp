@@ -22,6 +22,14 @@ describe('/deck interactive presentation & brand token invariants', () => {
 
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(screen.getByText(/Slide 2 of 8/i)).toBeInTheDocument();
+
+    // All Slides overview supports keyboard selection
+    fireEvent.click(screen.getByRole('button', { name: /All Slides/i }));
+    const slide7Card = screen.getByRole('button', {
+      name: /07 · Pillar 7/i,
+    });
+    fireEvent.keyDown(slide7Card, { key: 'Enter' });
+    expect(screen.getByText(/Slide 7 of 8/i)).toBeInTheDocument();
   });
 
   it('eliminates retired dark uBTC and purple tokens from utp-visual-explainer.html', () => {

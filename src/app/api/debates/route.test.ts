@@ -70,8 +70,55 @@ describe('/api/debates route', () => {
     });
     const stanceRes = await POST(stanceReq);
     expect(stanceRes.status).toBe(200);
+    const setCookie = stanceRes.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain('utp_civic_voter=');
+    const voterCookie = setCookie.split(';')[0];
     const afterStance = await stanceRes.json();
     expect(afterStance.debate.postTally.for).toBe(1);
+
+    // Same voter changing post-debate stance replaces prior stance instead of double-counting
+    const changeStanceReq = new NextRequest('http://localhost:3000/api/debates', {
+      method: 'POST',
+      headers: { cookie: voterCookie },
+      body: JSON.stringify({
+        action: 'stance',
+        debateId,
+        phase: 'post',
+        choice: 'against',
+      }),
+    });
+    const changeStanceRes = await POST(changeStanceReq);
+    expect(changeStanceRes.status).toBe(200);
+    const afterChange = await changeStanceRes.json();
+    expect(afterChange.debate.postTally.for).toBe(0);
+    expect(afterChange.debate.postTally.against).toBe(1);
+  });
+
+  it('generates collision-free IDs even when hosted debates reach the 60-debate retention cap', async () => {
+    const payload = {
+      action: 'host',
+      title: 'Identical Debate Motion Title For Collision Check',
+      resolution: 'Resolved: Collision-free identifiers must always be generated per hosted debate.',
+      category: 'Global Governance',
+      format: 'Oxford 3-Round',
+      openingFor: 'Collision-free identifiers guarantee clean routing and key stability.',
+      openingForUrl: 'https://www.nist.gov/itl/ai-risk-management-framework',
+      openingAgainst: 'Sequential length-based IDs collide once capped arrays slice older entries.',
+      openingAgainstUrl: 'https://www.gao.gov/fraud-and-improper-payments',
+    };
+    const seen = new Set<string>();
+    for (let i = 0; i < 62; i++) {
+      const body = await (
+        await POST(
+          new NextRequest('http://localhost:3000/api/debates', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          }),
+        )
+      ).json();
+      expect(seen.has(body.debate.id)).toBe(false);
+      seen.add(body.debate.id);
+    }
   });
 
   it('POST rejects uncited arguments, unknown actions, and unknown debateIds', async () => {
