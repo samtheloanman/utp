@@ -113,7 +113,11 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
     if (!el) return;
     el.muted = muted;
     setCurrentSec(0);
-    if (!paused && typeof navigator !== 'undefined' && !/jsdom/i.test(navigator.userAgent)) {
+    if (paused || drawerOpen) {
+      el.pause?.();
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !/jsdom/i.test(navigator.userAgent)) {
       const playPromise = el.play?.();
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch(() => {
@@ -121,7 +125,7 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
         });
       }
     }
-  }, [activeIndex, muted, paused]);
+  }, [activeIndex, muted, paused, drawerOpen]);
 
   const activeCaption =
     activeReel.captions.find((c) => currentSec >= c.startSec && currentSec <= c.endSec) ??
@@ -209,7 +213,9 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
                 playsInline
                 preload="metadata"
                 onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
-                onEnded={handleNext}
+                onEnded={() => {
+                  if (!drawerOpen) handleNext();
+                }}
               />
 
               <div className="reel-stage-bar">

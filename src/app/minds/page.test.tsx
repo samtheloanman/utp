@@ -25,8 +25,8 @@ vi.mock('@/lib/supabaseAuth/browser', () => ({
 afterEach(cleanup);
 
 describe('/minds 2,000-Minds Arena & 1-Minute Biography Shorts', () => {
-  it('renders the 1-minute 9:16 Biography Shorts theatre, mandatory disclosure, and 2,000-Minds directory filters', () => {
-    render(<MindsPage />);
+  it('renders the 1-minute 9:16 Biography Shorts theatre, mandatory disclosure, and 2,000-Minds directory filters', async () => {
+    render(await MindsPage({}));
 
     expect(screen.getByText(/2,000 Historical & Contemporary Minds/i)).toBeTruthy();
     expect(screen.getAllByText(/AI Simulation Grounded in Published Works/i).length).toBeGreaterThan(0);
@@ -54,7 +54,7 @@ describe('/minds 2,000-Minds Arena & 1-Minute Biography Shorts', () => {
       return { ok: true, status: 200, json: async () => ({}) };
     }) as unknown as typeof fetch;
 
-    render(<MindsPage />);
+    render(await MindsPage({}));
 
     fireEvent.click(screen.getByRole('button', { name: /Contemporary 1,000/i }));
     const searchInput = screen.getByPlaceholderText(/Search 2,000 minds/i);
