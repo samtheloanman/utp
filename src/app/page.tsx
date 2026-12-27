@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { TopBar, BallotCard, Ballot, fmt } from '@/components/ui/Shared';
+import { TopBar, BallotCard, Ballot } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
-import { HeroCanvasLazy as HeroCanvas } from '@/components/ui/HeroCanvasLazy';
+import { HeroVideoReelSlider } from '@/components/ui/HeroVideoReelSlider';
 import gsap from 'gsap';
 import { useBallotVoting } from '@/lib/useBallotVoting';
 import { SignInModal } from '@/components/auth/SignInModal';
@@ -92,32 +92,17 @@ export default function FeedView() {
 
       <div className="wrap">
         {ballots.length === 0 && !loading && (
-          <div className="hero hero-container overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#082A33] via-[#0A5466] to-[#0E7C96] z-0" />
-            <HeroCanvas />
-            <div className="hero-content relative z-10 intro-elem">
-              <h1 className="intro-title">No priority topics yet</h1>
-              <p className="intro-desc">Priority ballots will appear here once seeded.</p>
+          <div style={{ marginBottom: '2rem' }}>
+            <HeroVideoReelSlider ballotCount={0} totalVoices={0} />
+            <div className="empty">
+              <p>No priority topics seeded yet.</p>
             </div>
           </div>
         )}
 
         {!loading && ballots.length > 0 && (
           <>
-            <div className="hero hero-container overflow-hidden" style={{ marginBottom: '2rem' }}>
-              <div className="absolute inset-0 bg-gradient-to-br from-[#082A33] via-[#0A5466] to-[#0E7C96] z-0" />
-              <HeroCanvas />
-              <div className="hero-content relative z-10 intro-elem">
-                <span className="hero-eyebrow">{ballots.length} priority topics · live cohort tallies</span>
-                <h1 className="intro-title">Vote on what shapes your world</h1>
-                <p className="intro-desc">Each topic offers concrete solution paths. Select your perspective to see how different communities lean.</p>
-                <div className="hstats intro-stats">
-                  <span className="hstat"><b>{fmt(totalVoices)}</b><span><Icon name="users" size={13} stroke={1.9} /> Total voices</span></span>
-                  <span className="hstat"><b>{ballots.length}</b><span><Icon name="poll" size={13} stroke={1.9} /> Priority topics</span></span>
-                  <span className="hstat"><b>3</b><span><Icon name="users" size={13} stroke={1.9} /> Perspectives</span></span>
-                </div>
-              </div>
-            </div>
+            <HeroVideoReelSlider ballotCount={ballots.length} totalVoices={totalVoices} />
 
             <div className="section-head">
               <h2>Priority Topics</h2>
