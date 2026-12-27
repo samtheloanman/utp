@@ -39,3 +39,12 @@ describe('/api/minds routes', () => {
     expect(json.debate.disclosure).toContain('AI Simulation Grounded in Published Works');
   });
 });
+
+describe('/api/minds/debate body validation', () => {
+  it.each(['null', '42', '"text"'])('answers 400, not a crash, for the JSON body %s', async (body) => {
+    const res = await postDebate(
+      new NextRequest('http://localhost:3012/api/minds/debate', { method: 'POST', body }),
+    );
+    expect(res.status).toBe(400);
+  });
+});

@@ -79,7 +79,7 @@ export function VerifyClient() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/ballot/list?limit=30')
+    fetch('/api/ballot/list?limit=50')
       .then((res) => (res.ok ? res.json() : { ballots: [] }))
       .then((data) => {
         if (!active) return;

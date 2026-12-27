@@ -37,7 +37,8 @@ export default function FeedView() {
 
   async function loadBallots() {
     try {
-      const res = await fetch('/api/ballot/list');
+      // 50 is the route's maximum; its default of 20 hides older open ballots.
+      const res = await fetch('/api/ballot/list?limit=50');
       if (res.ok) {
         const data = await res.json();
         setBallots(data.ballots || []);

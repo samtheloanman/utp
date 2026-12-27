@@ -68,3 +68,11 @@ describe('/minds 2,000-Minds Arena & 1-Minute Biography Shorts', () => {
     });
   });
 });
+
+describe('/minds search', () => {
+  it('says so when no mind matches', async () => {
+    render(await MindsPage({}));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzzqqq' } });
+    await waitFor(() => expect(screen.getByText(/No minds match/)).toBeTruthy());
+  });
+});
