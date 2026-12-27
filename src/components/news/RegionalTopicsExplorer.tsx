@@ -20,18 +20,19 @@ interface RegionalTopicsExplorerProps {
 
 function matchRelatedStories(topic: RegionalPriorityTopic, items: readonly NewsItem[]): NewsItem[] {
   const preferredSources = new Set(topic.regionalSourceIds);
-  const kwLower = topic.keywords.map((k) => k.toLowerCase());
+  // Whole words (plural allowed), so "power" does not match "powerful".
+  const patterns = topic.keywords.map(
+    (k) => new RegExp(`\\b${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|es)?\\b`, 'i'),
+  );
 
+  // Only the desks the card names; a keyword from any other desk is usually another country's story.
   const scored = items
+    .filter((item) => preferredSources.has(item.sourceId))
     .map((item) => {
-      const hay = `${item.title} ${item.summary} ${item.region}`.toLowerCase();
-      let score = preferredSources.has(item.sourceId) ? 2 : 0;
-      for (const kw of kwLower) {
-        if (hay.includes(kw)) score += 3;
-      }
-      return { item, score };
+      const hay = `${item.title} ${item.summary}`;
+      return { item, score: patterns.filter((re) => re.test(hay)).length };
     })
-    .filter((entry) => entry.score >= 3)
+    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score);
 
   return scored.slice(0, 3).map((s) => s.item);
