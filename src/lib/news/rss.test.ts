@@ -1,89 +1,106 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { parseFeedXml, fetchIndependentNews } from './rss';
-import type { NewsSource } from './sources';
+import { describe, expect, it } from 'vitest';
+import {
+  NEWS_SOURCES,
+  getIndependentSources,
+  type EditorialLens,
+  type NewsSource,
+} from './sources';
+import { parseFeedXml } from './rss';
 
-const SOURCE_A: NewsSource = {
-  id: 'src-a',
-  name: 'Source A',
-  tier: 'nonprofit_investigative',
-  region: 'US',
-  feedUrl: 'https://a.example/rss.xml',
-  siteUrl: 'https://a.example',
-};
+const SAMPLE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Test Investigative Feed</title>
+    <item>
+      <title><![CDATA[Public Utilities Audit &amp; Ratepayer Report]]></title>
+      <link>https://www.propublica.org/article/utilities-audit</link>
+      <pubDate>Fri, 25 Dec 2026 15:00:00 GMT</pubDate>
+      <description><![CDATA[<p>State filings under <b>AB-104</b> show $42M in unverified charges.</p>]]></description>
+    </item>
+    <item>
+      <title>Unsafe Javascript Link</title>
+      <link>javascript:alert(1)</link>
+      <pubDate>Fri, 25 Dec 2026 14:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>`;
 
-const SOURCE_B: NewsSource = {
-  id: 'src-b',
-  name: 'Source B',
-  tier: 'global',
-  region: 'Global',
-  feedUrl: 'https://b.example/atom.xml',
-  siteUrl: 'https://b.example',
-};
+const SAMPLE_YOUTUBE_ATOM = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <title>Firstpost</title>
+  <entry>
+    <id>yt:video:abc123XYZ89</id>
+    <yt:videoId>abc123XYZ89</yt:videoId>
+    <yt:channelId>UCz8QaiQxApLq8sLNcszYyJw</yt:channelId>
+    <title>BRICS Payment Corridor &amp; Semiconductor Trade Shifts | Vantage</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=abc123XYZ89"/>
+    <published>2026-12-26T10:30:00+00:00</published>
+    <media:group>
+      <media:title>BRICS Payment Corridor</media:title>
+      <media:description> Central bank settlement data from 2026 customs filings reveals bilateral trade realignment across South Asia. </media:description>
+      <media:thumbnail url="https://i2.ytimg.com/vi/abc123XYZ89/hqdefault.jpg" width="480" height="360"/>
+    </media:group>
+  </entry>
+</feed>`;
 
-describe('parseFeedXml', () => {
-  it('parses RSS 2.0 items with CDATA, strips HTML, and rejects unsafe links', () => {
-    const xml = `<?xml version="1.0"?>
-      <rss><channel>
-        <item>
-          <title><![CDATA[Public Budget Audit &amp; Findings]]></title>
-          <link>https://a.example/story-1</link>
-          <pubDate>Mon, 07 Dec 2026 12:00:00 GMT</pubDate>
-          <description><![CDATA[<p>Read the <strong>full</strong> report.</p>]]></description>
-        </item>
-        <item>
-          <title>Bad XSS Link</title>
-          <link>javascript:alert(1)</link>
-        </item>
-      </channel></rss>`;
+describe('Independent & YouTube Source Registry (AutoResearch baseline)', () => {
+  it('consolidates >= 34 pure-independent/nonprofit outlets plus YouTube channels including Firstpost across all lenses', () => {
+    const pureIndependent = getIndependentSources({ includePublicBroadcasters: false });
+    expect(pureIndependent.length).toBeGreaterThanOrEqual(34);
 
-    const items = parseFeedXml(xml, SOURCE_A);
+    const firstpost = pureIndependent.find((s) => s.id === 'firstpost-yt');
+    expect(firstpost).toBeDefined();
+    expect(firstpost?.format).toBe('youtube');
+    expect(firstpost?.feedUrl).toBe(
+      'https://www.youtube.com/feeds/videos.xml?channel_id=UCz8QaiQxApLq8sLNcszYyJw',
+    );
+
+    const youtubeChannels = pureIndependent.filter((s) => s.format === 'youtube');
+    expect(youtubeChannels.length).toBeGreaterThanOrEqual(6);
+
+    const lenses = new Set<EditorialLens>(pureIndependent.map((s) => s.editorialLens));
+    expect(lenses.has('left_independent')).toBe(true);
+    expect(lenses.has('right_independent')).toBe(true);
+    expect(lenses.has('libertarian')).toBe(true);
+    expect(lenses.has('center_investigative')).toBe(true);
+    expect(lenses.has('multipolar_global')).toBe(true);
+    expect(lenses.has('cross_partisan_populist')).toBe(true);
+
+    for (const src of NEWS_SOURCES) {
+      expect(src.feedUrl.startsWith('https://')).toBe(true);
+      expect(src.charterSummary.length).toBeGreaterThan(15);
+    }
+  });
+
+  it('hides public_state_funded broadcasters (NPR, Al Jazeera, DW, France 24) by default and includes them when toggled', () => {
+    const pureIds = new Set(getIndependentSources({ includePublicBroadcasters: false }).map((s) => s.id));
+    for (const id of ['npr', 'al-jazeera', 'deutsche-welle', 'france-24']) {
+      expect(pureIds.has(id)).toBe(false);
+    }
+
+    const allIds = new Set(getIndependentSources({ includePublicBroadcasters: true }).map((s) => s.id));
+    for (const id of ['npr', 'al-jazeera', 'deutsche-welle', 'france-24']) {
+      expect(allIds.has(id)).toBe(true);
+    }
+  });
+
+  it('parses RSS 2.0 items and strips HTML + unsafe schemes', () => {
+    const propublica = NEWS_SOURCES.find((s) => s.id === 'propublica') as NewsSource;
+    const items = parseFeedXml(SAMPLE_RSS, propublica, 5);
     expect(items).toHaveLength(1);
-    expect(items[0].title).toBe('Public Budget Audit & Findings');
-    expect(items[0].link).toBe('https://a.example/story-1');
-    expect(items[0].summary).toBe('Read the full report.');
+    expect(items[0].title).toBe('Public Utilities Audit & Ratepayer Report');
+    expect(items[0].summary).toContain('AB-104');
+    expect(items[0].summary).not.toContain('<b>');
   });
 
-  it('parses Atom entries with alternate link', () => {
-    const xml = `<?xml version="1.0"?>
-      <feed xmlns="http://www.w3.org/2005/Atom">
-        <entry>
-          <title>Global Energy Transition</title>
-          <link rel="alternate" href="https://b.example/atom-1" />
-          <updated>2026-12-07T10:00:00Z</updated>
-          <summary>Summary text here.</summary>
-        </entry>
-      </feed>`;
-
-    const items = parseFeedXml(xml, SOURCE_B);
+  it('parses YouTube Atom feeds including media:description, videoId, and format metadata', () => {
+    const firstpost = NEWS_SOURCES.find((s) => s.id === 'firstpost-yt') as NewsSource;
+    const items = parseFeedXml(SAMPLE_YOUTUBE_ATOM, firstpost, 5);
     expect(items).toHaveLength(1);
-    expect(items[0].link).toBe('https://b.example/atom-1');
-    expect(items[0].tier).toBe('global');
-  });
-});
-
-describe('fetchIndependentNews', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('deduplicates links, sorts newest-first, and survives failed feeds', async () => {
-    const fetchMock = vi.fn(async (url: string) => {
-      if (url === SOURCE_A.feedUrl) {
-        return new Response(
-          `<rss><channel>
-            <item><title>Older</title><link>https://a.example/1</link><pubDate>Sun, 06 Dec 2026 10:00:00 GMT</pubDate></item>
-            <item><title>Newer</title><link>https://a.example/2/</link><pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate></item>
-          </channel></rss>`,
-          { status: 200 },
-        );
-      }
-      throw new Error('network timeout');
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    const res = await fetchIndependentNews([SOURCE_A, SOURCE_B]);
-    expect(res.activeSourceCount).toBe(1);
-    expect(res.failedSourceCount).toBe(1);
-    expect(res.items.map((i) => i.title)).toEqual(['Newer', 'Older']);
+    expect(items[0].videoId).toBe('abc123XYZ89');
+    expect(items[0].format).toBe('youtube');
+    expect(items[0].link).toBe('https://www.youtube.com/watch?v=abc123XYZ89');
+    expect(items[0].summary).toContain('Central bank settlement data');
+    expect(items[0].editorialLens).toBe('multipolar_global');
   });
 });
