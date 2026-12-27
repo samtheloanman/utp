@@ -7,6 +7,7 @@ import { Icon, BrandMark, Flag, CAT_COLOR } from './icons';
 import Link from 'next/link';
 import { DataStatusBadge } from './DataStatusBadge';
 import { createBrowserSupabaseClient } from '@/lib/supabaseAuth/browser';
+import { resolveTopicImage } from '@/lib/topicMedia';
 
 export function fmt(n: number) {
   if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
@@ -205,9 +206,11 @@ export function BallotCard({
 
   const cohortTotal = ballot.cohort_totals[selectedCohort] || 0;
 
+  const topicImage = resolveTopicImage(ballot);
+
   return (
     <article className="icard" style={{ cursor: 'default' }}>
-      <Media id="" cat={ballot.category}>
+      <Media id={topicImage} cat={ballot.category}>
         <div className="media-chips">
           <span className="mchip"><Icon name="poll" size={13} stroke={2} />Priority Topic</span>
           <span className="mchip"><Icon name={ballot.category} size={13} stroke={2} />{ballot.category}</span>
@@ -281,9 +284,22 @@ export function BallotCard({
   );
 }
 
+const DESKTOP_NAV_LINKS = [
+  { href: '/bills', label: 'Bills', icon: 'doc', section: 'Explore' },
+  { href: '/legislature', label: 'Legislature', icon: 'gov', section: 'Explore' },
+  { href: '/coverage', label: 'Coverage', icon: 'regional', section: 'Explore' },
+  { href: '/news', label: 'News', icon: 'news', section: 'Explore' },
+  { href: '/minds', label: '2,000 Minds', icon: 'spark', section: 'Explore' },
+  { href: '/debates', label: 'Debates', icon: 'debate', section: 'Civic Tools' },
+  { href: '/learn', label: 'Learn', icon: 'book', section: 'Civic Tools' },
+  { href: '/verify', label: 'Verify', icon: 'shield', section: 'Civic Tools' },
+  { href: '/propose', label: 'Propose', icon: 'bolt', section: 'Civic Tools' },
+] as const;
+
 export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (q: string) => void, onHome?: () => void }) {
   const router = useRouter();
   const [authenticated, setAuthenticated] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -308,11 +324,22 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const handleSignIn = () => {
+    setMobileMenuOpen(false);
     router.push('/login');
   };
 
   const handleSignOut = async () => {
+    setMobileMenuOpen(false);
     const supabase = createBrowserSupabaseClient();
     try {
       await supabase?.auth?.signOut?.();
@@ -323,6 +350,7 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
   };
   
   const handleHome = () => {
+    setMobileMenuOpen(false);
     if (onHome) {
       onHome();
     } else {
@@ -353,22 +381,117 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
         )}
 
         <nav className="topbar-actions" aria-label="Primary navigation">
-          <Link href="/bills" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Bills</Link>
-          <Link href="/legislature" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Legislature</Link>
-          <Link href="/coverage" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Coverage</Link>
-          <Link href="/news" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>News</Link>
-          <Link href="/minds" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>2,000 Minds</Link>
-          <Link href="/debates" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Debates</Link>
-          <Link href="/verify" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Verify</Link>
-          <Link href="/propose" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Propose</Link>
+          {DESKTOP_NAV_LINKS.map((item) => (
+            <Link key={item.href} href={item.href} className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>
+              {item.label}
+            </Link>
+          ))}
           {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}
-          {authenticated ? (
-            <button className="btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
-          ) : (
-            <button className="btn" style={{ background: 'var(--accent)', color: 'white', border: 'none' }} onClick={handleSignIn}>Sign In</button>
-          )}
         </nav>
+
+        <div className="topbar-right-controls">
+          {authenticated ? (
+            <button type="button" className="btn btn-sm topbar-auth-btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
+          ) : (
+            <button type="button" className="btn btn-sm topbar-auth-btn" style={{ background: 'var(--accent)', color: 'white', border: 'none' }} onClick={handleSignIn}>Sign In</button>
+          )}
+          <button
+            type="button"
+            className="mobile-menu-toggle"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="utp-mobile-drawer"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+          >
+            <Icon name={mobileMenuOpen ? 'close' : 'menu'} size={22} stroke={2} />
+          </button>
+        </div>
       </div>
+
+      {mobileMenuOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          role="presentation"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            id="utp-mobile-drawer"
+            className="mobile-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Site navigation menu"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mobile-drawer-head">
+              <div className="brand" onClick={handleHome} style={{ cursor: 'pointer' }}>
+                <BrandMark size={30} />
+                <div className="brand-name">
+                  <b>Uniting the People</b>
+                  <span>Civic Menu</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="mobile-menu-toggle"
+                aria-label="Close navigation menu"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <Icon name="close" size={20} stroke={2} />
+              </button>
+            </div>
+
+            {(['Explore', 'Civic Tools'] as const).map((section) => (
+              <div key={section} className="mobile-drawer-section">
+                <span className="mobile-drawer-label">{section}</span>
+                <div className="mobile-drawer-list">
+                  {DESKTOP_NAV_LINKS.filter((l) => l.section === section).map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="mobile-drawer-link"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      <Icon name={item.icon} size={18} stroke={1.9} />
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ))}
+
+            <div className="mobile-drawer-foot">
+              {authenticated ? (
+                <>
+                  <Link
+                    href="/account"
+                    className="btn btn-ghost btn-block"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    Account &amp; Receipts
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn btn-block"
+                    style={{ background: 'var(--for)', color: 'white', border: 'none' }}
+                    onClick={handleSignOut}
+                  >
+                    Sign Out
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-block"
+                  style={{ background: 'var(--accent)', color: 'white', border: 'none' }}
+                  onClick={handleSignIn}
+                >
+                  Sign In to Vote
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

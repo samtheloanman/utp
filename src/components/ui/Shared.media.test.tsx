@@ -1,18 +1,33 @@
 import React from 'react';
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('next/link', () => ({
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+  default: ({
+    children,
+    href,
+    onClick,
+    className,
+  }: {
+    children: React.ReactNode;
+    href: string;
+    onClick?: () => void;
+    className?: string;
+  }) => (
+    <a href={href} onClick={onClick} className={className}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock('@/lib/supabaseAuth/browser', () => ({
   createBrowserSupabaseClient: () => null,
 }));
 
-import { BallotCard, Media, type Ballot } from './Shared';
+import { BallotCard, Media, TopBar, type Ballot } from './Shared';
 
 const sampleBallot: Ballot = {
   id: 'edd5b4b7-4a6b-4f00-9298-8488cf07e587',
@@ -28,15 +43,17 @@ const sampleBallot: Ballot = {
   closes_at: null,
 };
 
-describe('Media & BallotCard Unsplash ORB guard', () => {
+describe('Media, BallotCard topic photography & mobile TopBar drawer', () => {
   afterEach(cleanup);
 
-  it('does not request nonexistent images.unsplash.com/ballot-* URLs on BallotCard', () => {
+  it('renders a local editorial topic image on BallotCard and never hits nonexistent unsplash ballot-* URLs', () => {
     const { container } = render(
       <BallotCard ballot={sampleBallot} userVote={null} onVote={vi.fn()} />,
     );
-    const img = container.querySelector('img.media-img');
-    expect(img).toBeNull();
+    const img = container.querySelector('img.media-img') as HTMLImageElement | null;
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toMatch(/^\/images\/topics\/.+\.jpg$/);
+    expect(img?.getAttribute('src')).not.toContain('images.unsplash.com/ballot-');
   });
 
   it('still renders valid Unsplash photo-* IDs in Media', () => {
@@ -46,5 +63,18 @@ describe('Media & BallotCard Unsplash ORB guard', () => {
     const img = container.querySelector('img.media-img') as HTMLImageElement | null;
     expect(img).not.toBeNull();
     expect(img?.src).toContain('images.unsplash.com/photo-1529107386315-e1a2ed48a620');
+  });
+
+  it('opens and closes the dedicated mobile navigation drawer', () => {
+    render(<TopBar />);
+    const openBtn = screen.getByRole('button', { name: 'Open navigation menu' });
+    fireEvent.click(openBtn);
+
+    const dialog = screen.getByRole('dialog', { name: 'Site navigation menu' });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText('Civic Tools')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Site navigation menu' })).toBeNull();
   });
 });

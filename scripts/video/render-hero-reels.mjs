@@ -19,8 +19,10 @@ const REELS = [
     chapter: '01 / PLATFORM WALKTHROUGH',
     badge: 'ORIGINAL UTP WALKTHROUGH · VERIFIABLE CIVIC RECORD',
     title: 'How Uniting the People Works',
+    voiceName: 'Kore',
+    anchorLabel: 'Elena Vance · UtP Civic Briefing Desk',
     narration:
-      'Welcome to Uniting the People. Compare independent outlets side by side, separate verified facts from opinion, vote across three civic perspectives, and simulate cited debates across two thousand minds.',
+      'Welcome to Uniting the People, the civic intelligence platform built for citizens who want primary evidence instead of partisan outrage. First, our independent news desk compares fifty-one nonprofit and regional outlets side by side, stripping away loaded spin. Second, our fact rigor gate separates verifiable legislative filings and treaty records from editorial commentary. Third, every priority ballot lets you vote and compare Global, In-Country, and Displaced Diaspora perspectives with verifiable on-chain tally anchors. Finally, step into the Two Thousand Minds arena to audit cited debates across history and modern experts, then make your voice heard.',
     beats: [
       {
         label: 'STEP 01 · MULTI-LENS NEWS',
@@ -65,8 +67,10 @@ const REELS = [
     chapter: '02 / AI COMPUTE & ELECTRIC GRID',
     badge: '17 U.S.C. § 107 FAIR-USE CIVIC COMMENTARY · TIMESTAMPED CLIPS',
     title: 'Gigawatt AI Clusters vs. Residential Power Tariffs',
+    voiceName: 'Charon',
+    anchorLabel: 'Marcus Sterling · UtP Energy & Tech Desk',
     narration:
-      'Hyperscale AI clusters now request multi-gigawatt grid interconnects. Researchers and podcasters debate reasoning breakthroughs against residential power rates and dedicated nuclear baseload.',
+      'Hyperscale artificial intelligence clusters are now requesting multi-gigawatt electrical grid interconnections, triggering the sharpest energy policy clash in decades. On Dwarkesh and Lex Fridman, mathematicians and AI engineers document how formal verification and reasoning scale are driving unprecedented compute demand. Meanwhile, utility commission filings and independent desks like Breaking Points and All-In debate whether residential ratepayers should subsidize transmission upgrades or whether hyperscalers must fund dedicated nuclear and geothermal baseload. Explore the primary FERC dockets and cast your cohort vote on who pays for the AI grid.',
     beats: [
       {
         label: 'DWARKESH PODCAST · TERENCE TAO',
@@ -111,8 +115,10 @@ const REELS = [
     chapter: '03 / UKRAINE · RUSSIA SECURITY & ASSETS',
     badge: '17 U.S.C. § 107 FAIR-USE CIVIC COMMENTARY · MULTI-SIDE RECORD',
     title: 'Ceasefire Verification, Drone Attrition & $300B Reserves',
+    voiceName: 'Kore',
+    anchorLabel: 'Elena Vance · UtP Geopolitics Desk',
     narration:
-      'Autonomous drone attrition and sovereign asset rules anchor ceasefire debates. Independent analysts compare frontline monitoring corridors against Euroclear reserve precedent.',
+      'Autonomous fiber-optic drones, winter power-grid defense, and three hundred billion dollars in immobilized sovereign reserves now sit at the center of European security talks. Longform battlefield briefings on Lex Fridman and CaspianReport map how drone attrition complicates any demilitarized buffer zone. At the same time, UnHerd economists warn that seizing Euroclear reserves carries global bond-clearing consequences, while reconstruction auditors push for transparent energy-grid financing. Compare In-Country, Global, and Displaced Diaspora perspectives on durable ceasefire verification.',
     beats: [
       {
         label: 'LEX FRIDMAN PODCAST #504',
@@ -157,8 +163,10 @@ const REELS = [
     chapter: '04 / PALESTINE · ISRAEL · IRAN & IAEA',
     badge: '17 U.S.C. § 107 FAIR-USE CIVIC COMMENTARY · REGIONAL DESKS',
     title: 'Inspected Humanitarian Corridors & Nuclear Verification',
+    voiceName: 'Charon',
+    anchorLabel: 'Marcus Sterling · UtP Global Security Desk',
     narration:
-      'Congressional war-powers hearings and regional independent desks track ceasefire monitoring, audited humanitarian corridors, and continuous IAEA nuclear centrifuge inspections.',
+      'Across the Middle East, lawmakers, diplomats, and independent regional journalists are tracking two urgent verification tests: monitored humanitarian corridors and continuous nuclear inspections. Congressional war-powers hearings covered by Firstpost examine deterrence strategy alongside back-channel diplomatic off-ramps. Meanwhile, independent Israeli, Palestinian, and Iranian desks audit aid delivery, hostage negotiations, and International Atomic Energy Agency centrifuge monitoring. Review the primary treaty records side by side and weigh in on verified regional peace frameworks.',
     beats: [
       {
         label: 'FIRSTPOST GLOBAL DESK · OVERSIGHT',
@@ -203,8 +211,10 @@ const REELS = [
     chapter: '05 / COST OF LIVING, DEBT & TRADE',
     badge: '17 U.S.C. § 107 FAIR-USE CIVIC COMMENTARY · MACRO CORRELATION',
     title: 'Sovereign Debt Service, Tariffs & Household Purchasing Power',
+    voiceName: 'Kore',
+    anchorLabel: 'Elena Vance · UtP Economics Desk',
     narration:
-      'Rising sovereign debt interest and industrial tariffs reshape household prices across the United States, China, India, and Europe. Compare primary budget data and competing economic remedies.',
+      'Rising sovereign debt service, industrial tariffs, and critical-mineral supply chains are directly reshaping household living costs across the United States, China, India, and Europe. On UnHerd, macroeconomists debate automation and industrial investment gaps, while All-In and ReasonTV clash over antitrust enforcement versus municipal deregulation. CaspianReport maps how Pacific maritime corridors and BRICS settlement rails are redrawing global trade. Review the primary budget filings and compare competing economic remedies on Uniting the People.',
     beats: [
       {
         label: 'UNHERD · VAROUFAKIS & MUNCHAU',
@@ -335,10 +345,99 @@ async function ensureFairUseMedia(cacheDir, videoId, startSec) {
   };
 }
 
-function buildScoreAndVoice(workDir, reel, durationSec) {
-  const scoreWav = join(workDir, `${reel.id}-score.wav`);
-  const voiceAiff = join(workDir, `${reel.id}-voice.aiff`);
+async function synthesizeBroadcastVoice(workDir, reel) {
+  const voiceRawPcm = join(workDir, `${reel.id}-voice.pcm`);
   const voiceWav = join(workDir, `${reel.id}-voice.wav`);
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
+
+  if (apiKey) {
+    const voiceName = reel.voiceName || 'Kore';
+    const prompt = `Read aloud as a seasoned, natural, authoritative broadcast news reporter in a studio newsroom — warm conversational cadence, crisp diction, clear pauses between points, zero robotic monotone: ${reel.narration}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(90000),
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName } },
+          },
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`Gemini TTS failed (${res.status}): ${errText.slice(0, 300)}`);
+    }
+    const data = await res.json();
+    const b64 = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+    if (!b64) {
+      throw new Error('Gemini TTS returned no inlineData audio payload');
+    }
+    await writeFile(voiceRawPcm, Buffer.from(b64, 'base64'));
+    runChecked(FFMPEG, [
+      '-y',
+      '-v',
+      'error',
+      '-f',
+      's16le',
+      '-ar',
+      '24000',
+      '-ac',
+      '1',
+      '-i',
+      voiceRawPcm,
+      '-af',
+      'highpass=f=85,equalizer=f=2800:t=q:w=1.2:g=2.5,equalizer=f=180:t=q:w=1.0:g=1.4,acompressor=threshold=-18dB:ratio=2.8:attack=8:release=120:makeup=2,adelay=1100|1100',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      voiceWav,
+    ]);
+    const probe = JSON.parse(
+      runChecked(FFPROBE, ['-v', 'error', '-show_format', '-of', 'json', voiceWav]).stdout,
+    );
+    return { voiceWav, voiceDur: Number(probe.format.duration) };
+  }
+
+  if (SAY) {
+    const voiceAiff = join(workDir, `${reel.id}-voice.aiff`);
+    const sayRes = spawnSync(SAY, ['-r', '172', '-o', voiceAiff, reel.narration], {
+      encoding: 'utf8',
+      timeout: 25000,
+    });
+    if (sayRes.status === 0 && existsSync(voiceAiff)) {
+      runChecked(FFMPEG, [
+        '-y',
+        '-v',
+        'error',
+        '-i',
+        voiceAiff,
+        '-af',
+        'highpass=f=85,adelay=1100|1100',
+        '-ar',
+        '48000',
+        '-ac',
+        '2',
+        voiceWav,
+      ]);
+      const probe = JSON.parse(
+        runChecked(FFPROBE, ['-v', 'error', '-show_format', '-of', 'json', voiceWav]).stdout,
+      );
+      return { voiceWav, voiceDur: Number(probe.format.duration) };
+    }
+  }
+  return { voiceWav: null, voiceDur: 36 };
+}
+
+async function buildScoreAndVoice(workDir, reel) {
+  const { voiceWav, voiceDur } = await synthesizeBroadcastVoice(workDir, reel);
+  const durationSec = Math.max(32, Math.min(48, Math.ceil(voiceDur + 2.2)));
+  const scoreWav = join(workDir, `${reel.id}-score.wav`);
   const mixedWav = join(workDir, `${reel.id}-mixed.wav`);
 
   const py = `
@@ -346,64 +445,43 @@ import math, wave, array
 SR = 48000
 dur = ${durationSec}
 n = int(SR * dur)
-buf = [0.0] * n
+out = array.array('h')
 chords = [
-  (130.81, 196.00, 246.94, 293.66),
-  (110.00, 164.81, 220.00, 261.63),
-  (146.83, 220.00, 261.63, 329.63),
-  (98.00, 146.83, 196.00, 246.94),
+  (130.81, 196.00, 246.94, 293.66, 392.00),
+  (110.00, 164.81, 220.00, 261.63, 329.63),
+  (146.83, 220.00, 261.63, 329.63, 440.00),
+  (98.00,  146.83, 196.00, 246.94, 329.63),
 ]
-beat = 0.5
+beat_sec = 0.5
+chap_sec = dur / 4.0
 for i in range(n):
   t = i / SR
-  c = chords[int(t / 3.75) % len(chords)]
-  pad = sum(0.055 * math.sin(2 * math.pi * f * t + 0.2 * math.sin(2 * math.pi * 0.35 * t)) for f in c)
-  b_idx = int(t / beat)
-  bt = t - b_idx * beat
+  c = chords[int(t / 4.0) % len(chords)]
+  pad_l = sum(0.036 * math.sin(2 * math.pi * f * t + 0.15 * math.sin(2 * math.pi * 0.22 * t + k)) for k, f in enumerate(c))
+  pad_r = sum(0.036 * math.sin(2 * math.pi * (f * 1.0018) * t + 0.25 * math.cos(2 * math.pi * 0.19 * t + k)) for k, f in enumerate(c))
+  bass = 0.085 * math.sin(2 * math.pi * (c[0] * 0.5) * t) * (0.7 + 0.3 * math.sin(2 * math.pi * 0.25 * t))
+  b_idx = int(t / beat_sec)
+  bt = t - b_idx * beat_sec
   arp_f = c[b_idx % 4] * 2.0
-  arp = 0.08 * math.sin(2 * math.pi * arp_f * t) * math.exp(-bt * 6.5) * min(1.0, bt / 0.008)
-  pulse = 0.11 * math.sin(2 * math.pi * (62 * bt + 1.2 * (1 - math.exp(-bt / 0.02)))) * math.exp(-bt * 16.0) if b_idx % 2 == 0 else 0.0
-  env = min(1.0, t / 0.35, (dur - t) / 0.45)
-  buf[i] = max(-0.95, min(0.95, (pad + arp + pulse) * env))
-pcm = array.array('h', (int(x * 32767) for x in buf))
+  arp = (0.042 * math.sin(2 * math.pi * arp_f * t) + 0.015 * math.sin(2 * math.pi * arp_f * 2.0 * t)) * math.exp(-bt * 5.2) * min(1.0, bt / 0.012)
+  pan = 0.5 + 0.28 * math.sin(b_idx * 1.3)
+  pulse = 0.065 * math.sin(2 * math.pi * (56 * bt + 1.1 * (1 - math.exp(-bt / 0.025)))) * math.exp(-bt * 14.0) if b_idx % 2 == 0 else 0.0
+  ct = t % chap_sec
+  chime = 0.055 * math.sin(2 * math.pi * 587.33 * t) * math.exp(-ct * 3.8) * min(1.0, ct / 0.015) if ct < 1.2 else 0.0
+  env = min(1.0, t / 0.6, (dur - t) / 1.4)
+  l = max(-0.92, min(0.92, (pad_l + bass + arp * (1.0 - pan) + pulse + chime) * env))
+  r = max(-0.92, min(0.92, (pad_r + bass + arp * pan + pulse + chime) * env))
+  out.append(int(l * 32767))
+  out.append(int(r * 32767))
 with wave.open(${JSON.stringify(scoreWav)}, 'wb') as w:
-  w.setnchannels(1)
+  w.setnchannels(2)
   w.setsampwidth(2)
   w.setframerate(SR)
-  w.writeframes(pcm.tobytes())
+  w.writeframes(out.tobytes())
 `;
   runChecked('python3', ['-c', py]);
 
-  let hasVoice = false;
-  if (SAY) {
-    const sayRes = spawnSync(SAY, ['-r', '186', '-o', voiceAiff, reel.narration], {
-      encoding: 'utf8',
-      timeout: 15000,
-    });
-    if (sayRes.status === 0 && existsSync(voiceAiff)) {
-      const conv = spawnSync(
-        FFMPEG,
-        [
-          '-y',
-          '-v',
-          'error',
-          '-i',
-          voiceAiff,
-          '-af',
-          `adelay=250|250,apad,atrim=0:${durationSec - 0.15},afade=t=out:st=${durationSec - 0.65}:d=0.5`,
-          '-ar',
-          '48000',
-          '-ac',
-          '1',
-          voiceWav,
-        ],
-        { encoding: 'utf8' },
-      );
-      hasVoice = conv.status === 0 && existsSync(voiceWav);
-    }
-  }
-
-  if (hasVoice) {
+  if (voiceWav && existsSync(voiceWav)) {
     runChecked(FFMPEG, [
       '-y',
       '-v',
@@ -413,13 +491,15 @@ with wave.open(${JSON.stringify(scoreWav)}, 'wb') as w:
       '-i',
       voiceWav,
       '-filter_complex',
-      `[0:a]volume=0.34[s];[1:a]volume=1.15[v];[s][v]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.0:LRA=6[out]`,
+      `[0:a]lowpass=f=6500,volume=0.48[bed];[1:a]apad,atrim=0:${durationSec},asplit=2[v_sc][v_mix];[bed][v_sc]sidechaincompress=threshold=0.025:ratio=5:attack=25:release=320:makeup=1[ducked];[ducked][v_mix]amix=inputs=2:normalize=0:duration=first,afade=t=out:st=${durationSec - 1.2}:d=1.1,loudnorm=I=-16:TP=-1.5:LRA=9[out]`,
       '-map',
       '[out]',
       '-t',
       String(durationSec),
       '-ar',
       '48000',
+      '-ac',
+      '2',
       mixedWav,
     ]);
   } else {
@@ -430,18 +510,20 @@ with wave.open(${JSON.stringify(scoreWav)}, 'wb') as w:
       '-i',
       scoreWav,
       '-af',
-      'loudnorm=I=-14:TP=-1.0:LRA=6',
+      'loudnorm=I=-16:TP=-1.5:LRA=9',
       '-t',
       String(durationSec),
       '-ar',
       '48000',
+      '-ac',
+      '2',
       mixedWav,
     ]);
   }
-  return mixedWav;
+  return { mixedWav, durationSec };
 }
 
-function buildHtml(reel) {
+function buildHtml(reel, durationSec) {
   return `<!doctype html>
 <html>
 <head>
@@ -455,6 +537,7 @@ function buildHtml(reel) {
 <canvas id="c" width="1280" height="720"></canvas>
 <script>
 const REEL = ${JSON.stringify(reel)};
+const TOTAL_DUR = ${Number(durationSec)};
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -600,7 +683,7 @@ window.seek = (t) => {
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 17px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
-  ctx.fillText('Elena Vance · UtP Civic Briefing Desk', lx + 22, ly + lh - 38);
+  ctx.fillText(REEL.anchorLabel || 'Elena Vance · UtP Civic Briefing Desk', lx + 22, ly + lh - 38);
   ctx.fillStyle = '#BFEAF3';
   ctx.font = '500 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
   ctx.fillText('Neutral multi-source synthesis · Zero partisan spin', lx + 22, ly + lh - 18);
@@ -614,7 +697,7 @@ window.seek = (t) => {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const beatDur = 15 / REEL.beats.length;
+  const beatDur = TOTAL_DUR / REEL.beats.length;
   const bIdx = Math.min(REEL.beats.length - 1, Math.floor(t / beatDur));
   const localT = t - bIdx * beatDur;
   const beat = REEL.beats[bIdx];
@@ -698,7 +781,7 @@ window.seek = (t) => {
   ctx.fillText(beat.caption, 48, 676);
 
   // Global timeline progress bar at bottom of caption bar
-  roundRect(48, 686, (W - 96) * Math.min(1, t / 15), 3, 1.5);
+  roundRect(48, 686, (W - 96) * Math.min(1, t / TOTAL_DUR), 3, 1.5);
   ctx.fillStyle = '#6FD9EC';
   ctx.fill();
 };
@@ -769,13 +852,12 @@ async function main() {
 
   try {
     const fps = 24;
-    const durationSec = 15;
-    const frameCount = fps * durationSec;
 
     for (const reel of targets) {
-      console.log(`Rendering ${reel.id} (${frameCount} frames @ ${fps}fps)...`);
-      activeHtml = buildHtml(reel);
-      const audioWav = buildScoreAndVoice(workDir, reel, durationSec);
+      const { mixedWav: audioWav, durationSec } = await buildScoreAndVoice(workDir, reel);
+      const frameCount = fps * durationSec;
+      console.log(`Rendering ${reel.id} (${durationSec}s · ${frameCount} frames @ ${fps}fps)...`);
+      activeHtml = buildHtml(reel, durationSec);
       const silentMp4 = join(workDir, `${reel.id}-silent.mp4`);
       const finalMp4 = join(reelsOutDir, `${reel.id}.mp4`);
       const posterJpg = join(postersOutDir, `${reel.id}.jpg`);
@@ -860,9 +942,11 @@ async function main() {
         '-c:a',
         'aac',
         '-b:a',
-        '128k',
+        '160k',
         '-ar',
         '48000',
+        '-ac',
+        '2',
         '-t',
         String(durationSec),
         '-movflags',
