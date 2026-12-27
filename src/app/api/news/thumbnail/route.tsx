@@ -15,6 +15,25 @@ const HEIGHT = 720;
  *   2. 3-Element Rule: (1) Focal verified source frame / regional emblem, (2) Bold hook, (3) Region/Fact badge
  *   3. 168x94px mobile legibility & dark civic-teal chiaroscuro contrast (DESIGN.md §2 dark photo-badge ramp #0C617A -> #06323E)
  */
+const ALLOWED_THUMBNAIL_HOSTS = new Set([
+  'i.ytimg.com',
+  'img.youtube.com',
+  'upload.wikimedia.org',
+  'images.unsplash.com',
+]);
+
+function allowPublicMediaUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return null;
+    if (!ALLOWED_THUMBNAIL_HOSTS.has(parsed.hostname.toLowerCase())) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(req: NextRequest) {
   const sp = new URL(req.url).searchParams;
   const rawHook = (sp.get('hook') ?? 'PRIMARY RECORD').trim().toUpperCase().slice(0, 28);
@@ -25,6 +44,7 @@ export async function GET(req: NextRequest) {
   const rawImg = sp.get('img');
 
   const verified = verifySourceMediaRelevance(rawImg, hookWords);
+  const safeRemoteUrl = allowPublicMediaUrl(verified.sanitizedUrl);
 
   return new ImageResponse(
     (
@@ -141,10 +161,10 @@ export async function GET(req: NextRequest) {
               position: 'relative',
             }}
           >
-            {verified.isRelevant && verified.sanitizedUrl ? (
+            {verified.isRelevant && safeRemoteUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={verified.sanitizedUrl}
+                src={safeRemoteUrl}
                 alt=""
                 width={460}
                 height={620}

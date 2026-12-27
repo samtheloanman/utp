@@ -57,6 +57,12 @@ export async function POST(req: NextRequest) {
   }
 
   const integrationId = typeof body?.integrationId === 'string' ? body.integrationId.trim() : undefined;
+  const { data: isMod, error: modErr } = await client.rpc('is_moderator');
+  if (modErr) return rpcErrorResponse(modErr, 'is_moderator');
+  if (!isMod) {
+    return NextResponse.json({ message: 'Moderator privileges required for syndication' }, { status: 403 });
+  }
+
   const draftRes = await pushPostizDraft(article, {
     ...(integrationId ? { integrationId } : {}),
     baseUrl: 'https://unitingthepeople.org',
