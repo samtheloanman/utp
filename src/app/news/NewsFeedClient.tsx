@@ -14,6 +14,8 @@ import { buildStoryClustersAndPatterns, type StoryCluster } from '@/lib/news/pat
 import { generateVerboseClusterDossier } from '@/lib/news/analysis';
 import { correlateOppositeViews } from '@/lib/news/solutions';
 import type { PublishedEditorialArticle } from '@/lib/news/syndication';
+import { buildRecreatedThumbnailUrl } from '@/lib/news/thumbnails';
+import { RegionalTopicsExplorer } from '@/components/news/RegionalTopicsExplorer';
 import styles from './news.module.css';
 
 const TIER_LABELS: Record<'all' | NewsTier, string> = {
@@ -184,6 +186,9 @@ export function NewsFeedClient({
           </p>
         </div>
         <div className={styles.headerActions}>
+          <Link href="/topics" className={styles.actionPill}>
+            8-Country Topics (24) →
+          </Link>
           <Link href="/news/desk" className={`${styles.actionPill} ${styles.actionPillPrimary}`}>
             Human Editorial Gate →
           </Link>
@@ -195,6 +200,8 @@ export function NewsFeedClient({
           </a>
         </div>
       </header>
+
+      <RegionalTopicsExplorer newsItems={scopedItems} compact={true} />
 
       <section className={styles.spectrumBar} aria-label="Decision-model editorial spectrum and funding gate">
         <div className={styles.spectrumHeader}>
@@ -353,9 +360,38 @@ export function NewsFeedClient({
               timeZone: 'UTC',
             });
             const proposeHref = `/propose?title=${encodeURIComponent(item.title)}&sourceUrl=${encodeURIComponent(item.link)}`;
+            const recreatedThumb = buildRecreatedThumbnailUrl({
+              title: item.title,
+              regionLabel: item.region,
+              category: isVideo ? 'VIDEO' : 'WIRE',
+              sourceName: item.sourceName,
+              rawMediaUrl: item.thumbnailUrl ?? null,
+            });
             return (
               <article key={item.id} className={styles.card}>
                 <div>
+                  <a
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'block',
+                      marginBottom: '0.7rem',
+                      borderRadius: 'var(--r-sm, 9px)',
+                      overflow: 'hidden',
+                      border: '1px solid var(--border)',
+                      aspectRatio: '16 / 9',
+                      background: 'var(--ink)',
+                    }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={recreatedThumb}
+                      alt={`${item.sourceName} recreated story thumbnail`}
+                      loading="lazy"
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  </a>
                   <div className={styles.cardTop}>
                     <span>
                       <strong>{item.sourceName}</strong> · {item.region}

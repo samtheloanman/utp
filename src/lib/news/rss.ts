@@ -6,6 +6,7 @@ import {
   type NewsSource,
   type NewsTier,
 } from './sources';
+import { verifySourceMediaRelevance } from './thumbnails';
 
 export interface NewsItem {
   id: string;
@@ -75,9 +76,29 @@ function extractAtomLink(block: string): string {
   return extractTag(block, 'link');
 }
 
-function extractThumbnail(block: string): string | undefined {
-  const m = block.match(/<media:thumbnail[^>]*url=["']([^"']+)["'][^>]*\/?>/i);
-  return m?.[1] && isSafeHttpUrl(m[1]) ? m[1].trim() : undefined;
+function extractThumbnail(block: string, videoId: string | undefined, title: string): string | undefined {
+  const candidates: string[] = [];
+  if (videoId) {
+    candidates.push(`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`);
+  }
+  const patterns = [
+    /<media:thumbnail[^>]*url=["']([^"']+)["'][^>]*\/?>/i,
+    /<media:content[^>]*medium=["']image["'][^>]*url=["']([^"']+)["'][^>]*\/?>/i,
+    /<media:content[^>]*url=["']([^"']+\.(?:jpg|jpeg|png|webp)(?:\?[^"']*)?)["'][^>]*\/?>/i,
+    /<enclosure[^>]*type=["']image\/[^"']+["'][^>]*url=["']([^"']+)["'][^>]*\/?>/i,
+    /<enclosure[^>]*url=["']([^"']+)["'][^>]*type=["']image\/[^"']+["'][^>]*\/?>/i,
+    /<img[^>]*src=["']([^"']+)["'][^>]*>/i,
+  ];
+  for (const re of patterns) {
+    const m = block.match(re);
+    if (m?.[1]) candidates.push(decodeHtmlEntities(m[1]).trim());
+  }
+  for (const url of candidates) {
+    if (!isSafeHttpUrl(url)) continue;
+    const verified = verifySourceMediaRelevance(url, title);
+    if (verified.isRelevant && verified.sanitizedUrl) return verified.sanitizedUrl;
+  }
+  return undefined;
 }
 
 function normalizeDate(raw: string): string {
@@ -119,7 +140,7 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
       extractTag(block, 'content:encoded') ||
       extractTag(block, 'content');
 
-    const thumbnailUrl = extractThumbnail(block);
+    const thumbnailUrl = extractThumbnail(block, videoId, title);
 
     items.push({
       id: `${source.id}:${link}`,
