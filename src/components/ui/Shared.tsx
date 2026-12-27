@@ -18,16 +18,21 @@ export function scaleMeta(key: string) {
   return SCALES.find(s => s.key === key) || { key: '', label: '', ico: '' }; 
 }
 
+export function isResolvableMediaId(id: string): boolean {
+  return Boolean(id && (id.startsWith('photo-') || id.startsWith('https://') || id.startsWith('/')));
+}
+
 export function Media({ id, cat, ratio = '16 / 9', children }: { id: string, cat: string, ratio?: string, children?: React.ReactNode }) {
   const [ok, setOk] = useState(true);
-  const color = CAT_COLOR[cat] || '#0E7C96';
+  const color = CAT_COLOR[cat] || 'var(--primary-deep)';
+  const imgSrc = id.startsWith('https://') || id.startsWith('/') ? id : photoUrl(id, 700);
   return (
     <div className="media" style={{ '--cat': color, aspectRatio: ratio } as React.CSSProperties}>
       <div className="media-bg" />
       <div className="media-watermark"><Icon name={cat} size={64} stroke={1.3} /></div>
-      {id && ok && (
+      {isResolvableMediaId(id) && ok && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img className="media-img" src={photoUrl(id, 700)} alt="" loading="lazy"
+        <img className="media-img" src={imgSrc} alt="" loading="lazy"
           referrerPolicy="no-referrer" onError={() => setOk(false)} onLoad={() => setOk(true)} />
       )}
       <div className="media-shade" />
@@ -202,7 +207,7 @@ export function BallotCard({
 
   return (
     <article className="icard" style={{ cursor: 'default' }}>
-      <Media id={`ballot-${ballot.category.toLowerCase()}`} cat={ballot.category}>
+      <Media id="" cat={ballot.category}>
         <div className="media-chips">
           <span className="mchip"><Icon name="poll" size={13} stroke={2} />Priority Topic</span>
           <span className="mchip"><Icon name={ballot.category} size={13} stroke={2} />{ballot.category}</span>

@@ -16,6 +16,8 @@ export default function FeedView() {
   const [cat, setCat] = useState('All');
 
   useEffect(() => {
+    if (loading) return;
+    if (typeof document !== 'undefined' && document.querySelectorAll('.intro-elem > *').length === 0) return;
     const ctx = gsap.context(() => {
       gsap.fromTo('.intro-elem > *',
         { y: 30, opacity: 0 },
@@ -23,7 +25,7 @@ export default function FeedView() {
       );
     });
     return () => ctx.revert();
-  }, []);
+  }, [loading]);
 
   useEffect(() => {
     const r = document.documentElement;

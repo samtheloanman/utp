@@ -1,54 +1,71 @@
 'use client';
 
 import { Canvas } from '@react-three/fiber';
-import { Environment, Text, Float, ContactShadows } from '@react-three/drei';
+import { Text, Float, ContactShadows } from '@react-three/drei';
 import { Suspense, useRef, useEffect, useState } from 'react';
+import type { MeshPhysicalMaterial, Object3D } from 'three';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
 function AnimatedText() {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const textRef = useRef<any>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const materialRef = useRef<any>(null);
-  const [content, setContent] = useState("4,281,902");
+  const textRef = useRef<Object3D | null>(null);
+  const materialRef = useRef<MeshPhysicalMaterial | null>(null);
+  const [content, setContent] = useState('4,281,902');
 
   useEffect(() => {
-    // ScrollTrigger to animate text content and material properties
+    const mat = materialRef.current;
+    const mesh = textRef.current;
+    if (!mat || !mesh) return;
+    if (typeof document !== 'undefined' && !document.querySelector('.hero-container')) return;
+
     const tl = gsap.timeline({
       scrollTrigger: {
-        trigger: ".hero-container",
-        start: "top top",
-        end: "bottom center",
+        trigger: '.hero-container',
+        start: 'top top',
+        end: 'bottom center',
         scrub: 1,
-      }
+      },
     });
 
-    tl.to(materialRef.current, {
-      transmission: 0.9,
-      roughness: 0.1,
-      thickness: 2,
-      ior: 1.5,
-      color: "#17A6C8", // Civic teal
-      duration: 1
-    }, 0);
+    tl.to(
+      mat,
+      {
+        transmission: 0.9,
+        roughness: 0.1,
+        thickness: 2,
+        ior: 1.5,
+        color: '#17A6C8',
+        duration: 1,
+      },
+      0,
+    );
 
-    tl.to(textRef.current.position, {
-      z: 2,
-      duration: 1
-    }, 0);
+    tl.to(
+      mesh.position,
+      {
+        z: 2,
+        duration: 1,
+      },
+      0,
+    );
 
-    // Change text halfway
-    tl.call(() => {
-      setContent("VOICE OF THE PEOPLE");
-    }, [], 0.5);
-    
-    // Animate back
-    tl.call(() => {
-      setContent("4,281,902");
-    }, [], 0.49); // Reverse direction
+    tl.call(
+      () => {
+        setContent('VOICE OF THE PEOPLE');
+      },
+      [],
+      0.5,
+    );
+
+    tl.call(
+      () => {
+        setContent('4,281,902');
+      },
+      [],
+      0.49,
+    );
 
     return () => {
       tl.kill();
@@ -67,7 +84,7 @@ function AnimatedText() {
         position={[0, 0, 0]}
       >
         {content}
-        <meshPhysicalMaterial 
+        <meshPhysicalMaterial
           ref={materialRef}
           color="#0E7C96"
           transmission={0.5}
@@ -88,11 +105,12 @@ export function HeroCanvas() {
     <div className="absolute inset-0 z-0 pointer-events-none">
       <Canvas camera={{ position: [0, 0, 8], fov: 45 }}>
         <Suspense fallback={null}>
-          <ambientLight intensity={0.5} />
-          <directionalLight position={[10, 10, 10]} intensity={1} />
-          <Environment preset="city" />
+          <ambientLight intensity={0.65} />
+          <hemisphereLight args={['#E2F3F7', '#082A33', 1.1]} />
+          <directionalLight position={[10, 10, 10]} intensity={1.15} />
+          <pointLight position={[-8, 6, 6]} intensity={1.1} color="#17A6C8" />
           <AnimatedText />
-          <ContactShadows position={[0, -2, 0]} opacity={0.4} scale={20} blur={2} far={4} />
+          <ContactShadows position={[0, -2, 0]} opacity={0.4} scale={20} blur={2} far={4} frames={1} />
         </Suspense>
       </Canvas>
     </div>
