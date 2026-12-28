@@ -207,6 +207,12 @@ describe('HumanPassEnrol', () => {
         }),
       );
     });
+
+    // Cancelling the wallet prompt must allow a retry without a second attestation request.
+    fireEvent.click(mintButton);
+    await waitFor(() => expect(mockWriteContract).toHaveBeenCalledTimes(2));
+    expect(mockWriteContract.mock.calls[1]).toEqual(mockWriteContract.mock.calls[0]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('submits alpha tester access request for an unapproved signed-in user', async () => {

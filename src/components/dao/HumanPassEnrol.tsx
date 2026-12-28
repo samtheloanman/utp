@@ -173,6 +173,8 @@ export function HumanPassEnrol({
   const [submittingRequest, setSubmittingRequest] = useState(false);
   const [attesting, setAttesting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Issued once by the server, so keep it: a cancelled wallet prompt must be retryable.
+  const [attestation, setAttestation] = useState<AttestationPayload | null>(null);
   const [recordedTx, setRecordedTx] = useState<string | null>(null);
 
   const { data: rawPassId } = useReadContract({
@@ -268,10 +270,32 @@ export function HumanPassEnrol({
     }
   }
 
+  function submitMint(issued: AttestationPayload) {
+    if (address?.toLowerCase() !== issued.to.toLowerCase()) {
+      setActionError(`Reconnect ${shortenHex(issued.to)}, the wallet this pass was approved for.`);
+      return;
+    }
+    if (Number(issued.deadline) * 1000 <= Date.now()) {
+      setActionError('This approval expired. Ask a steward to revoke and re-approve your access.');
+      return;
+    }
+    writeContract({
+      address: issued.humanPassAddress,
+      abi: HUMAN_PASS_ABI,
+      functionName: 'mint',
+      args: [issued.to, issued.nullifierHash, BigInt(issued.deadline), issued.signature],
+      chainId: issued.chainId,
+    });
+  }
+
   async function handleAttestAndMint() {
     if (!address || !humanPassAddress) return;
-    setAttesting(true);
     setActionError(null);
+    if (attestation) {
+      submitMint(attestation);
+      return;
+    }
+    setAttesting(true);
     try {
       const res = await fetch('/api/dao/attest', {
         method: 'POST',
@@ -290,13 +314,9 @@ export function HumanPassEnrol({
         setActionError('Incomplete attestation payload returned by server.');
         return;
       }
-      writeContract({
-        address: data.humanPassAddress ?? humanPassAddress,
-        abi: HUMAN_PASS_ABI,
-        functionName: 'mint',
-        args: [data.to, data.nullifierHash, BigInt(data.deadline), data.signature],
-        chainId: data.chainId ?? chainId,
-      });
+      const issued = data as AttestationPayload;
+      setAttestation(issued);
+      submitMint(issued);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Attestation request failed.');
     } finally {

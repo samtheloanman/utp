@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS public.alpha_tester_approvals (
     approved_at timestamptz,
     revoked_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
     revoked_at timestamptz,
-    nullifier_hash text UNIQUE CHECK (nullifier_hash IS NULL OR nullifier_hash ~ '^0x[0-9a-fA-F]{64}$'),
+    -- Caller-supplied, so not UNIQUE: a constraint would let one tester reserve another's hash.
+    -- HumanPass.sol enforces one live pass per nullifier.
+    nullifier_hash text CHECK (nullifier_hash IS NULL OR nullifier_hash ~ '^0x[0-9a-fA-F]{64}$'),
     attested_at timestamptz,
     pass_tx_hash text UNIQUE CHECK (pass_tx_hash IS NULL OR pass_tx_hash ~ '^0x[0-9a-fA-F]{64}$'),
     notes text NOT NULL DEFAULT '' CHECK (length(notes) <= 500),

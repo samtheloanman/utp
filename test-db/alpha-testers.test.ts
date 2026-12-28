@@ -92,6 +92,12 @@ describe('alpha_tester_approvals RLS and RPC lifecycle', () => {
       sql(asUser(bob) + `SELECT public.claim_alpha_tester_attestation('${WALLET_A}', '${NULLIFIER_B}');`),
     ).rejects.toThrow(/already bound/);
 
+    // A nullifier recorded by one tester never blocks another tester's claim.
+    await sql(
+      asUser(bob) + `SELECT public.claim_alpha_tester_attestation('${WALLET_B}', '${NULLIFIER_A}') ${quiet}`,
+    );
+    await sql(asUser(mod) + `SELECT public.set_alpha_tester_status('${bob}', 'revoked', NULL) ${quiet}`);
+
     // Record mint tx
     const [tx] = await sql(
       asUser(alice) + `SELECT public.record_alpha_tester_mint_tx('${TX_A}')->>'pass_tx_hash';`,
