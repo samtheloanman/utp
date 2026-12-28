@@ -63,6 +63,7 @@ function buildLiveOverview(overrides: Partial<DaoOverview> = {}): DaoOverview {
     governorAddress: GOVERNOR,
     timelockAddress: TIMELOCK,
     tokenAddress: TOKEN,
+    humanPassAddress: null,
     appConfigAddress: APP_CONFIG,
     latestBlock: 8_282_080,
     confirmedBlock: 8_282_078,
@@ -299,5 +300,27 @@ describe('/governance Server Component & GovernanceClient UI', () => {
         chainId: 99931,
       })
     );
+  });
+
+  it('counts people, not tokens, and hides delegation when a HumanPass is configured', () => {
+    accountState = { address: VOTER_A, isConnected: true, chainId: 31 };
+    readContractValues = { balanceOf: BigInt(1), getVotes: BigInt(1) };
+    const live = buildLiveOverview();
+
+    render(
+      <GovernanceClient
+        overview={{
+          ...live,
+          humanPassAddress: '0x5555555555555555555555555555555555555555',
+          proposals: [{ ...live.proposals[0], forVotesWei: '3', againstVotesWei: '1' }],
+        }}
+      />
+    );
+
+    expect(screen.getByTestId('kpi-quorum')).toHaveTextContent('3 people');
+    expect(screen.getByTestId('kpi-voting-power')).toHaveTextContent('1 vote(s)');
+    expect(screen.getByText('HumanPass active')).toBeInTheDocument();
+    expect(screen.getByLabelText('On-Chain Proposals Table')).toHaveTextContent('3 / 1 vote(s)');
+    expect(screen.queryByTestId('delegate-button')).not.toBeInTheDocument();
   });
 });

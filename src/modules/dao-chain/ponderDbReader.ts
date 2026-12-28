@@ -88,6 +88,7 @@ export class PonderDbReader implements DaoReader {
       governorAddress,
       timelockAddress,
       tokenAddress,
+      humanPassAddress,
       appConfigAddress,
     } = this.config;
 
@@ -103,6 +104,7 @@ export class PonderDbReader implements DaoReader {
         governorAddress,
         timelockAddress,
         tokenAddress,
+        humanPassAddress,
         appConfigAddress,
         latestBlock: null,
         confirmedBlock: null,
@@ -195,6 +197,7 @@ export class PonderDbReader implements DaoReader {
         governorAddress,
         timelockAddress,
         tokenAddress,
+        humanPassAddress,
         appConfigAddress,
         latestBlock,
         confirmedBlock,
@@ -217,6 +220,7 @@ export class PonderDbReader implements DaoReader {
         governorAddress,
         timelockAddress,
         tokenAddress,
+        humanPassAddress,
         appConfigAddress,
         latestBlock: null,
         confirmedBlock: null,
