@@ -1,76 +1,36 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { NEWS_SOURCES } from './sources';
+import type { NewsItem } from './rss';
 import {
-  evaluateNewsItemFactuality,
-  evaluateSourceReliability,
+  describeProvenance,
   buildJevDecisionQuestions,
   evaluateWithDecisionTransport,
   lookupGoogleClaimReviews,
 } from './decisionModel';
 
-describe('Fact-First Decision Model (MCDA + Kelly EV + Jev/Kev + Google ClaimReview)', () => {
+describe('Story provenance, Jev/Kev transport and Google ClaimReview lookup', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('grades sources across left, right, libertarian, and global multipolar lenses on verifiable fact rigor without ideological bias', () => {
-    const leftSrc = NEWS_SOURCES.find((s) => s.id === 'the-lever')!;
-    const rightSrc = NEWS_SOURCES.find((s) => s.id === 'american-conservative')!;
-    const libSrc = NEWS_SOURCES.find((s) => s.id === 'reason')!;
-    const globalSrc = NEWS_SOURCES.find((s) => s.id === 'firstpost-yt')!;
-
-    for (const src of [leftSrc, rightSrc, libSrc, globalSrc]) {
-      const ev = evaluateSourceReliability(src);
-      expect(ev.editorialLens).toBe(src.editorialLens);
-      expect(ev.factScore).toBeGreaterThanOrEqual(65);
-      expect(['verified_primary', 'fact_grounded']).toContain(ev.factTier);
-      expect(ev.charterCitation.length).toBeGreaterThan(10);
-      expect(ev.speculationDetected).toBe(false);
-    }
-  });
-
-  it('elevates primary-document cited reporting and downgrades anonymous speculative clickbait via Kelly Expected Value', () => {
-    const propublica = NEWS_SOURCES.find((s) => s.id === 'propublica')!;
-    const grounded = evaluateNewsItemFactuality(
-      {
-        id: '1',
-        title: 'GAO Audit Finds $1.4 Billion Cost Overrun Under H.R. 4820 Procurement Rules',
-        summary:
-          'According to the Government Accountability Office report GAO-26-104 (https://www.gao.gov/products/gao-26-104) released December 18, 2026, 14 defense contracts bypassed competitive bidding.',
-        link: 'https://www.propublica.org/article/gao-audit-hr4820',
-        publishedAt: '2026-12-26T00:00:00.000Z',
-        sourceId: propublica.id,
-        sourceName: propublica.name,
-        tier: propublica.tier,
-        region: propublica.region,
-      },
-      propublica,
-    );
-
-    expect(grounded.factTier).toBe('verified_primary');
-    expect(grounded.kellyExpectedValue).toBeGreaterThan(0.25);
-    expect(grounded.extractedCitations.some((c) => c.includes('H.R. 4820') || c.includes('gao.gov'))).toBe(true);
-
-    const speculative = evaluateNewsItemFactuality(
-      {
-        id: '2',
-        title: 'SHOCKING RUMOR: Secret Insiders Whisper About Massive Collapse Soon?!',
-        summary:
-          'Unconfirmed rumors and anonymous insiders allegedly claim something catastrophic might possibly happen next week, sources whisper.',
-        link: 'https://example.org/rumor',
-        publishedAt: '2026-12-26T00:00:00.000Z',
-        sourceId: propublica.id,
-        sourceName: propublica.name,
-        tier: propublica.tier,
-        region: propublica.region,
-      },
-      propublica,
-    );
-
-    expect(speculative.factTier).toBe('unverified_abstain');
-    expect(speculative.kellyExpectedValue).toBeLessThanOrEqual(0);
-    expect(speculative.speculationMarkers.length).toBeGreaterThan(0);
-    expect(speculative.routingGate).toBe('human_review_required');
+  it('reports outlet, lens and source link only, with no score or citation guessed from the headline', () => {
+    const item: NewsItem = {
+      id: '1',
+      title: "Iran's 10 demands, Trump's 2026 plan and the S-400 handover",
+      summary: '',
+      link: 'https://www.propublica.org/article/example',
+      publishedAt: '2026-12-26T00:00:00.000Z',
+      sourceId: 'propublica',
+      sourceName: 'ProPublica',
+      tier: 'nonprofit_investigative',
+      region: 'US',
+    };
+    expect(describeProvenance(item)).toEqual({
+      outlet: 'ProPublica',
+      lens: 'center_investigative',
+      lensLabel: 'Primary-Doc Investigative',
+      sourceUrl: 'https://www.propublica.org/article/example',
+    });
+    expect(describeProvenance({ ...item, sourceId: 'not-registered' })).toMatchObject({ lens: null, lensLabel: null });
   });
 
   it('builds Jev/Kev typed questions with mandatory unverified_abstain choice and blocks PII/secret leakage off-box', async () => {

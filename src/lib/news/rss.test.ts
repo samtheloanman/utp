@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   NEWS_SOURCES,
   getIndependentSources,
   type EditorialLens,
   type NewsSource,
 } from './sources';
-import { parseFeedXml } from './rss';
+import { fetchIndependentNews, parseFeedXml } from './rss';
 
 const SAMPLE_RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">
@@ -102,5 +102,43 @@ describe('Independent & YouTube Source Registry (AutoResearch baseline)', () => 
     expect(items[0].link).toBe('https://www.youtube.com/watch?v=abc123XYZ89');
     expect(items[0].summary).toContain('Central bank settlement data');
     expect(items[0].editorialLens).toBe('multipolar_global');
+  });
+
+  it('ignores a video id that is not a YouTube id', () => {
+    const firstpost = NEWS_SOURCES.find((s) => s.id === 'firstpost-yt') as NewsSource;
+    const xml = SAMPLE_YOUTUBE_ATOM.replace('<yt:videoId>abc123XYZ89<', '<yt:videoId>../../evil?x=1<');
+    const [item] = parseFeedXml(xml, firstpost, 5);
+    expect(item.videoId).toBeUndefined();
+    expect(item.thumbnailUrl).not.toContain('evil');
+  });
+});
+
+describe('fetchIndependentNews', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const propublica = NEWS_SOURCES.find((s) => s.id === 'propublica') as NewsSource;
+
+  it('lets Next cache each feed for ten minutes, with a timeout', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(SAMPLE_RSS));
+    const { items } = await fetchIndependentNews([propublica]);
+    expect(items).toHaveLength(1);
+    const init = fetchSpy.mock.calls[0][1] as RequestInit & { next?: { revalidate?: number } };
+    expect(init.next).toEqual({ revalidate: 600 });
+    expect(init.cache).toBeUndefined();
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('stops reading a feed after 2 MB and keeps the items it has', async () => {
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(sent === 0 ? new TextEncoder().encode(SAMPLE_RSS) : chunk);
+        sent += 1;
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(endless));
+    const { items } = await fetchIndependentNews([propublica]);
+    expect(items).toHaveLength(1);
+    expect(sent).toBeLessThanOrEqual(5);
   });
 });

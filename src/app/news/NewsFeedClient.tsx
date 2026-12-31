@@ -18,6 +18,9 @@ import { buildRecreatedThumbnailUrl } from '@/lib/news/thumbnails';
 import { RegionalTopicsExplorer } from '@/components/news/RegionalTopicsExplorer';
 import styles from './news.module.css';
 
+const STORIES_PER_PAGE = 20;
+const AUTO_THUMBNAIL_LIMIT = 6;
+
 const TIER_LABELS: Record<'all' | NewsTier, string> = {
   all: 'All Independent',
   video_journalism: 'Video Journalism',
@@ -42,7 +45,7 @@ function ClusterDossierDrawer({ cluster }: { cluster: StoryCluster }) {
     <div className={styles.dossierPanel}>
       <div>
         <strong style={{ color: 'var(--ink)', fontSize: '0.9rem' }}>
-          Unbiased Executive Summary (Zero Loaded Terms: {dossier.neutralityAudit.loadedTermCount})
+          Executive Summary (Loaded Terms Detected: {dossier.neutralityAudit.loadedTermCount})
         </strong>
         <p className={styles.summary} style={{ marginTop: '0.35rem' }}>
           {dossier.executiveSummary}
@@ -56,7 +59,7 @@ function ClusterDossierDrawer({ cluster }: { cluster: StoryCluster }) {
             <li key={`${kp.sourceId}:${kp.sourceUrl}`}>
               {kp.statement}{' '}
               <a href={kp.sourceUrl} target="_blank" rel="noopener noreferrer" className={styles.proposeLink}>
-                ({kp.editorialLensLabel} · Fact {kp.factScore}/100 ↗)
+                ({kp.editorialLensLabel} ↗)
               </a>
             </li>
           ))}
@@ -136,6 +139,9 @@ export function NewsFeedClient({
   const [includePublicBroadcasters, setIncludePublicBroadcasters] = useState(false);
   const [query, setQuery] = useState('');
   const [expandedClusters, setExpandedClusters] = useState<Record<string, boolean>>({});
+  const [visibleCount, setVisibleCount] = useState(STORIES_PER_PAGE);
+
+  const resetPagination = () => setVisibleCount(STORIES_PER_PAGE);
 
   const sourceMap = useMemo(() => new Map(NEWS_SOURCES.map((s) => [s.id, s])), []);
 
@@ -168,6 +174,7 @@ export function NewsFeedClient({
     });
   }, [scopedItems, tier, selectedLens, query, sourceMap]);
 
+  const visibleStories = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
   const topClusters = useMemo(() => patternGraph.clusters.slice(0, 4), [patternGraph]);
 
   return (
@@ -177,11 +184,11 @@ export function NewsFeedClient({
           <h1 className={styles.title}>Multipolar Wire &amp; Independent Evidence Desk</h1>
           <p className={styles.subtitle}>
             Consolidated non-mainstream investigative newsrooms, independent print desks, and YouTube video journalism
-            across every editorial lens — scored strictly on verifiable primary facts, never speculation.
+            across editorial lenses — linking directly to cited primary reports and outlet disclosures.
           </p>
           <p className={styles.meta}>
-            Showing {filtered.length} of {scopedItems.length} stories across {activeSourceCount} live feeds
-            {failedSourceCount > 0 ? ` (${failedSourceCount} unreachable)` : ''}. All synthesis logs through the Human
+            Showing {visibleStories.length} of {filtered.length} matching stories ({scopedItems.length} total across {activeSourceCount} live feeds
+            {failedSourceCount > 0 ? ` · ${failedSourceCount} unreachable` : ''}). All synthesis logs through the Human
             Editorial Gate before publication.
           </p>
         </div>
@@ -221,7 +228,10 @@ export function NewsFeedClient({
           <button
             type="button"
             className={`${styles.lensChip} ${selectedLens === 'all' ? styles.lensChipActive : ''}`}
-            onClick={() => setSelectedLens('all')}
+            onClick={() => {
+              setSelectedLens('all');
+              resetPagination();
+            }}
           >
             All Perspectives ({scopedItems.length})
           </button>
@@ -230,7 +240,10 @@ export function NewsFeedClient({
               key={lens}
               type="button"
               className={`${styles.lensChip} ${selectedLens === lens ? styles.lensChipActive : ''}`}
-              onClick={() => setSelectedLens(lens)}
+              onClick={() => {
+                setSelectedLens(lens);
+                resetPagination();
+              }}
             >
               {EDITORIAL_LENS_LABELS[lens]} ({patternGraph.lensDistribution[lens] ?? 0})
             </button>
@@ -263,7 +276,7 @@ export function NewsFeedClient({
         <section className={styles.clusterSection} aria-label="Cross-story patterns and multi-perspective synthesis">
           <h2 className={styles.sectionHeading}>Cross-Story Patterns &amp; Multi-Perspective Fact Correlation</h2>
           <p className={styles.sectionLead}>
-            Non-obvious structural links across outlets, regions, and active legislation — pairing opposing viewpoints to isolate shared facts and actionable solutions.
+            Non-obvious structural links across outlets, regions, and active legislation — pairing opposing viewpoints to compare cited claims and actionable solutions.
           </p>
           <div className={styles.clusterList}>
             {topClusters.map((cluster) => {
@@ -276,7 +289,7 @@ export function NewsFeedClient({
                         Cross-Spectrum Convergence ({cluster.distinctLenses.length} lenses)
                       </span>
                     )}
-                    <span className={styles.factBadge}>Fact Rigor {cluster.averageFactScore}/100</span>
+                    <span className={styles.mechBadge}>{cluster.items.length} cited reports</span>
                     {cluster.mechanisms.map((m) => (
                       <span key={m} className={styles.mechBadge}>
                         {m}
@@ -330,7 +343,10 @@ export function NewsFeedClient({
               role="tab"
               aria-selected={tier === key}
               className={`${styles.tab} ${tier === key ? styles.tabActive : ''}`}
-              onClick={() => setTier(key)}
+              onClick={() => {
+                setTier(key);
+                resetPagination();
+              }}
             >
               {TIER_LABELS[key]}
             </button>
@@ -342,93 +358,115 @@ export function NewsFeedClient({
           placeholder="Search outlets, video channels, bills, or topics..."
           className={styles.search}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            resetPagination();
+          }}
         />
       </div>
 
       {filtered.length === 0 ? (
         <div className={styles.empty}>No stories match your current perspective or keyword filter.</div>
       ) : (
-        <div className={styles.grid}>
-          {filtered.map((item) => {
-            const src = sourceMap.get(item.sourceId);
-            const lens = item.editorialLens ?? src?.editorialLens;
-            const isVideo = (item.format ?? src?.format) === 'youtube';
-            const dateLabel = new Date(item.publishedAt).toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              timeZone: 'UTC',
-            });
-            const proposeHref = `/propose?title=${encodeURIComponent(item.title)}&sourceUrl=${encodeURIComponent(item.link)}`;
-            const recreatedThumb = buildRecreatedThumbnailUrl({
-              title: item.title,
-              regionLabel: item.region,
-              category: isVideo ? 'VIDEO' : 'WIRE',
-              sourceName: item.sourceName,
-              rawMediaUrl: item.thumbnailUrl ?? null,
-            });
-            return (
-              <article key={item.id} className={styles.card}>
-                <div>
-                  <a
-                    href={item.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'block',
-                      marginBottom: '0.7rem',
-                      borderRadius: 'var(--r-sm, 9px)',
-                      overflow: 'hidden',
-                      border: '1px solid var(--border)',
-                      aspectRatio: '16 / 9',
-                      background: 'var(--ink)',
-                    }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={recreatedThumb}
-                      alt={`${item.sourceName} recreated story thumbnail`}
-                      loading="lazy"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                    />
-                  </a>
-                  <div className={styles.cardTop}>
-                    <span>
-                      <strong>{item.sourceName}</strong> · {item.region}
-                    </span>
-                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                      {isVideo && <span className={styles.videoBadge}>YouTube Video</span>}
-                      <span className={styles.badge}>
-                        {lens ? EDITORIAL_LENS_LABELS[lens] : TIER_LABELS[item.tier]}
+        <>
+          <div className={styles.grid}>
+            {visibleStories.map((item, idx) => {
+              const src = sourceMap.get(item.sourceId);
+              const lens = item.editorialLens ?? src?.editorialLens;
+              const isVideo = (item.format ?? src?.format) === 'youtube';
+              const dateLabel = new Date(item.publishedAt).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                timeZone: 'UTC',
+              });
+              const proposeHref = `/propose?title=${encodeURIComponent(item.title)}&sourceUrl=${encodeURIComponent(item.link)}`;
+              const showThumb = Boolean(item.thumbnailUrl) || idx < AUTO_THUMBNAIL_LIMIT;
+              const recreatedThumb = showThumb
+                ? buildRecreatedThumbnailUrl({
+                    title: item.title,
+                    regionLabel: item.region,
+                    category: isVideo ? 'VIDEO' : 'WIRE',
+                    sourceName: item.sourceName,
+                    rawMediaUrl: item.thumbnailUrl ?? null,
+                  })
+                : null;
+              return (
+                <article key={item.id} className={styles.card}>
+                  <div>
+                    {recreatedThumb && (
+                      <a
+                        href={item.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{
+                          display: 'block',
+                          marginBottom: '0.7rem',
+                          borderRadius: 'var(--r-sm, 9px)',
+                          overflow: 'hidden',
+                          border: '1px solid var(--border)',
+                          aspectRatio: '16 / 9',
+                          background: 'var(--ink)',
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={recreatedThumb}
+                          alt={`${item.sourceName} story thumbnail`}
+                          loading="lazy"
+                          decoding="async"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </a>
+                    )}
+                    <div className={styles.cardTop}>
+                      <span>
+                        <strong>{item.sourceName}</strong> · {item.region}
                       </span>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {isVideo && <span className={styles.videoBadge}>YouTube Video</span>}
+                        <span className={styles.badge}>
+                          {lens ? EDITORIAL_LENS_LABELS[lens] : TIER_LABELS[item.tier]}
+                        </span>
+                      </div>
+                    </div>
+                    <h2 className={styles.headline} style={{ marginTop: '0.5rem' }}>
+                      <a href={item.link} target="_blank" rel="noopener noreferrer">
+                        {item.title}
+                      </a>
+                    </h2>
+                    {item.summary && (
+                      <p className={styles.summary} style={{ marginTop: '0.45rem' }}>
+                        {item.summary}
+                      </p>
+                    )}
+                  </div>
+                  <div className={styles.cardFooter}>
+                    <span>{dateLabel}</span>
+                    <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
+                      <a href={item.link} target="_blank" rel="noopener noreferrer" className={styles.proposeLink}>
+                        {isVideo ? 'Watch source ↗' : 'Read source ↗'}
+                      </a>
+                      <Link href={proposeHref} className={styles.proposeLink}>
+                        Propose Ballot →
+                      </Link>
                     </div>
                   </div>
-                  <h2 className={styles.headline} style={{ marginTop: '0.5rem' }}>
-                    <a href={item.link} target="_blank" rel="noopener noreferrer">
-                      {item.title}
-                    </a>
-                  </h2>
-                  {item.summary && (
-                    <p className={styles.summary} style={{ marginTop: '0.45rem' }}>
-                      {item.summary}
-                    </p>
-                  )}
-                </div>
-                <div className={styles.cardFooter}>
-                  <span>{dateLabel}</span>
-                  <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
-                    <a href={item.link} target="_blank" rel="noopener noreferrer" className={styles.proposeLink}>
-                      {isVideo ? 'Watch source ↗' : 'Read source ↗'}
-                    </a>
-                    <Link href={proposeHref} className={styles.proposeLink}>
-                      Propose Ballot →
-                    </Link>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+          {visibleCount < filtered.length && (
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setVisibleCount((c) => c + STORIES_PER_PAGE)}
+              >
+                Show more stories ({filtered.length - visibleCount} remaining)
+              </button>
+            </div>
+          )}
+        </>
       )}
     </main>
   );

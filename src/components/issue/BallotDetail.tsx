@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AnonymousOpinionBox, VoteSurfaceBadge } from '@/components/ballot/AnonymousOpinionBox';
 import { useRouter } from 'next/navigation';
 import { TopBar, fmt, type Ballot } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
@@ -11,6 +12,9 @@ import type { Cohort } from '@/lib/pendingVote';
 import { Comments } from '@/components/issue/Comments';
 import { CommunityIssueDetail } from '@/components/issue/CommunityIssueDetail';
 import { ShareButton } from '@/components/share/ShareButton';
+import { IssueAnalysisPanel } from '@/components/issue/IssueAnalysisPanel';
+import { CivicChatPanel } from '@/components/chat/CivicChatPanel';
+import { buildFallbackBallotAnalysis } from '@/lib/civic/issueAnalysis';
 
 const COHORT_LABEL: Record<Cohort, string> = {
   global: 'Global',
@@ -65,7 +69,12 @@ export function BallotDetail({ id }: { id: string }) {
         {ballot && (
           <>
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <h1 style={{ margin: 0 }}>{ballot.title}</h1>
+              <div>
+                <div style={{ marginBottom: 8 }}>
+                  <VoteSurfaceBadge surface="opinion" />
+                </div>
+                <h1 style={{ margin: 0 }}>{ballot.title}</h1>
+              </div>
               <ShareButton issueId={ballot.id} title={ballot.title} />
             </div>
             {ballot.description && <p className="lede">{ballot.description}</p>}
@@ -106,9 +115,33 @@ export function BallotDetail({ id }: { id: string }) {
               })}
             </div>
 
+            <AnonymousOpinionBox
+              ballotKey={ballot.id}
+              options={ballot.options.map((o) => ({ key: o.option_key, label: o.option_text }))}
+              isClosed={Boolean(ballot.closes_at && new Date(ballot.closes_at).getTime() <= Date.now())}
+            />
+
             {ballot.closes_at && (
               <p className="deadline"><Icon name="clock" size={13} stroke={1.9} /> Closes {new Date(ballot.closes_at).toLocaleDateString()}</p>
             )}
+
+            <div style={{ marginTop: 20 }}>
+              <IssueAnalysisPanel
+                issueId={ballot.id}
+                title={ballot.title}
+                description={ballot.description}
+                initialAnalysis={ballot.ai_analysis ?? buildFallbackBallotAnalysis(ballot.title, ballot.description)}
+              />
+            </div>
+
+            <CivicChatPanel
+              context={{
+                issueId: ballot.id,
+                title: ballot.title,
+                summary: ballot.ai_analysis?.summary ?? ballot.description ?? undefined,
+                sources: ballot.ai_analysis?.sources?.map((s) => ({ name: s.name, url: s.url })),
+              }}
+            />
 
             <Comments proposalId={ballot.id} />
           </>

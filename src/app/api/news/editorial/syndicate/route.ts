@@ -5,6 +5,7 @@ import { UUID_RE, readJsonBody, rpcErrorResponse } from '@/lib/api/social';
 import { mapEditorialArticleRow } from '@/lib/news/editorialStore';
 import { buildSyndicationPackets, pushPostizDraft } from '@/lib/news/syndication';
 
+const INTEGRATION_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ARTICLE_COLUMNS =
   'id,slug,title,subtitle,final_summary,final_body,key_takeaways,cited_sources,correlated_solutions,status,license,published_at,approved_at,human_editor_id';
 
@@ -26,6 +27,11 @@ export async function POST(req: NextRequest) {
       { message: 'Valid articleId and channel (press_packet | postiz) are required' },
       { status: 400 },
     );
+  }
+
+  const integrationId = body?.integrationId;
+  if (integrationId !== undefined && (typeof integrationId !== 'string' || !INTEGRATION_ID_RE.test(integrationId))) {
+    return NextResponse.json({ message: 'integrationId is not valid' }, { status: 400 });
   }
 
   const client = createUserScopedClient(auth.accessToken);
@@ -56,7 +62,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, mode: 'packet_export', packets });
   }
 
-  const integrationId = typeof body?.integrationId === 'string' ? body.integrationId.trim() : undefined;
   const { data: isMod, error: modErr } = await client.rpc('is_moderator');
   if (modErr) return rpcErrorResponse(modErr, 'is_moderator');
   if (!isMod) {
@@ -69,7 +74,8 @@ export async function POST(req: NextRequest) {
   });
 
   if (!draftRes.ok) {
-    return NextResponse.json({ message: draftRes.error }, { status: 502 });
+    console.error('postiz draft failed', { error: draftRes.error });
+    return NextResponse.json({ message: 'The Postiz draft could not be created' }, { status: 502 });
   }
 
   const { error: logErr } = await client.rpc('record_article_syndication', {

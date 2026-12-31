@@ -129,4 +129,49 @@ describe('Independent News Editorial Gate & RLS guarantees', () => {
     );
     expect(syndId).toMatch(/^[0-9a-f-]{36}$/);
   });
+
+  it('refuses to overwrite a dossier under review or an article that is already published', async () => {
+    const [moderator] = await makeUsers(1);
+    await sql(`INSERT INTO private.moderators(user_id) VALUES ('${moderator}') ON CONFLICT DO NOTHING;`);
+    const slug = `state-guard-${randomUUID().slice(0, 8)}`;
+    const body = 'Human reviewed body text. '.repeat(6).trim();
+
+    const logDossier = (headline: string) =>
+      sql(
+        asUser(moderator) +
+          `SELECT public.log_news_research_dossier('${slug}', '${headline}', 'Attributed excerpts.',
+            '[]', '[]', '[]', '{}', '[]', '[]', '{}');`,
+      );
+    const saveDraft = (title: string, dossier: string) =>
+      sql(
+        asUser(moderator) +
+          `SELECT public.save_editorial_article_draft('${slug}', '${dossier}'::uuid, '${title}', NULL,
+            'A summary of at least twenty characters.', 'Draft', '[]', '{}', '[]', '[]', NULL);`,
+      );
+    const finalize = (id: string, text: string) =>
+      sql(asUser(moderator) + `SELECT public.finalize_editorial_article('${id}'::uuid, '${text}');`);
+
+    // While still pending, logging the same key refreshes the row.
+    const [dossierId] = await logDossier('First headline');
+    expect(await logDossier('Refreshed headline')).toEqual([dossierId]);
+
+    // Saving a draft moves the dossier to in_editing; logging can no longer replace it.
+    const [articleId] = await saveDraft('Original draft title', dossierId);
+    await expect(logDossier('Overwritten headline')).rejects.toThrow(/no longer pending review/);
+    expect(await sql(`SELECT headline FROM public.news_research_dossiers WHERE id = '${dossierId}';`)).toEqual([
+      'Refreshed headline',
+    ]);
+
+    // Drafts stay editable until they are published.
+    expect(await saveDraft('Edited draft title', dossierId)).toEqual([articleId]);
+    await finalize(articleId, body);
+
+    await expect(saveDraft('Tampered title', dossierId)).rejects.toThrow(/no longer a draft/);
+    await expect(finalize(articleId, `${body} tampered`)).rejects.toThrow(/no longer a draft/);
+    expect(
+      await sql(`SELECT title || '|' || final_body FROM public.news_editorial_articles WHERE id = '${articleId}';`),
+    ).toEqual([`Edited draft title|${body}`]);
+
+    await expect(finalize(randomUUID(), body)).rejects.toThrow(/article not found/);
+  });
 });

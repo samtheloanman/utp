@@ -63,8 +63,20 @@ describe('/minds 2,000-Minds Arena & 1-Minute Biography Shorts', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Generate Cited Exchange/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Round 1 · Primary Framework Diagnosis/i)).toBeTruthy();
+      expect(screen.getByText(/Round 1 · Published Work on Record/i)).toBeTruthy();
       expect(screen.getByText(/Correlated Common Ground/i)).toBeTruthy();
     });
+
+    fireEvent.change(searchInput, { target: { value: 'zzzz-no-match-mind' } });
+    expect(screen.getByRole('status').textContent).toContain('No minds match');
+    expect(document.querySelector('.minds-roster-grid')).toBeNull();
+  });
+});
+
+describe('/minds search', () => {
+  it('says so when no mind matches', async () => {
+    render(await MindsPage({}));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'zzzzqqq' } });
+    await waitFor(() => expect(screen.getByText(/No minds match/)).toBeTruthy());
   });
 });

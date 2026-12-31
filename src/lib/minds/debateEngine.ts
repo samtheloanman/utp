@@ -61,9 +61,7 @@ export interface DebateTurn {
   eraLabel: string;
   domain: string;
   citedWork: string;
-  frameworkApplied: string;
   argument: string;
-  verifiableMetricPrompt: string;
 }
 
 export interface DebateRound {
@@ -79,29 +77,14 @@ export interface SimulatedDebateResult {
   disclosure: string;
   rounds: DebateRound[];
   correlatedCommonGround: string;
-  actionableCivicTakeaways: string[];
 }
 
-function craftRoundOneArgument(mind: MindProfile, question: string, anchor: string): string {
-  return (
-    `Applying ${mind.signatureFramework} (documented in ${mind.publishedAnchor}), ` +
-    `any credible answer to "${question}" must begin by separating measurable physical or institutional constraints from short-term rhetoric. ` +
-    `Anchored against ${anchor}, decision-makers should require transparent baseline telemetry, explicit cost-incidence accounting, ` +
-    `and falsifiable milestones before expanding coercive authority or uncollateralized liabilities.`
-  );
-}
-
-function craftRoundTwoSynthesis(
-  mind: MindProfile,
-  peer: MindProfile,
-  anchor: string,
-): string {
-  return (
-    `Correlating ${mind.signatureFramework} with ${peer.name}'s emphasis on ${peer.signatureFramework} ` +
-    `(${peer.publishedAnchor}), the non-obvious bridge is institutional verifiability: ` +
-    `pair independent technical audits (${anchor}) with polycentric local accountability so neither concentrated monopolies ` +
-    `nor unchecked executive decrees can externalize tail risk onto ordinary citizens.`
-  );
+/**
+ * No sourced quotations are stored, and the roster does not record who is living.
+ * So nobody is given an argument: each turn names their published work and says no position is on file.
+ */
+function unavailablePosition(mind: MindProfile): string {
+  return `No sourced position from ${mind.name} on this question is on file. Published work on record: ${mind.publishedAnchor}.`;
 }
 
 export function simulateCitedDebate(input: {
@@ -133,33 +116,14 @@ export function simulateCitedDebate(input: {
     ? input.customQuestion.trim()
     : preset.question;
 
-  const round1Turns: DebateTurn[] = resolved.map((mind) => ({
+  const turns: DebateTurn[] = resolved.map((mind) => ({
     mindSlug: mind.slug,
     mindName: mind.name,
     eraLabel: mind.era === 'historical_1000' ? 'Historical 1,000' : 'Contemporary 1,000',
     domain: mind.domain,
     citedWork: mind.publishedAnchor,
-    frameworkApplied: mind.signatureFramework,
-    argument: craftRoundOneArgument(mind, effectiveQuestion, preset.primaryRecordAnchor),
-    verifiableMetricPrompt: `Audit criterion derived from ${mind.publishedAnchor}`,
+    argument: unavailablePosition(mind),
   }));
-
-  const round2Turns: DebateTurn[] = resolved.map((mind, idx) => {
-    const peer = resolved[(idx + 1) % resolved.length];
-    return {
-      mindSlug: mind.slug,
-      mindName: mind.name,
-      eraLabel: mind.era === 'historical_1000' ? 'Historical 1,000' : 'Contemporary 1,000',
-      domain: mind.domain,
-      citedWork: mind.publishedAnchor,
-      frameworkApplied: mind.signatureFramework,
-      argument: craftRoundTwoSynthesis(mind, peer, preset.primaryRecordAnchor),
-      verifiableMetricPrompt: `Cross-check ${mind.domain} vs. ${peer.domain} primary filings`,
-    };
-  });
-
-  const namesList = resolved.map((m) => m.name).join(', ');
-  const frameworksList = resolved.map((m) => m.signatureFramework).join('; ');
 
   return {
     topic: {
@@ -169,25 +133,7 @@ export function simulateCitedDebate(input: {
     customPrompt: input.customQuestion?.trim() || undefined,
     participants: resolved,
     disclosure: MANDATORY_SIMULATION_DISCLOSURE,
-    rounds: [
-      {
-        roundNumber: 1,
-        roundTitle: 'Round 1 · Primary Framework Diagnosis & First-Principles Constraints',
-        turns: round1Turns,
-      },
-      {
-        roundNumber: 2,
-        roundTitle: 'Round 2 · Cross-Disciplinary Fact Correlation & Institutional Safeguards',
-        turns: round2Turns,
-      },
-    ],
-    correlatedCommonGround:
-      `Across ${namesList}, their documented frameworks (${frameworksList}) converge on verifiable empirical measurement (${preset.primaryRecordAnchor}), ` +
-      `transparent risk/cost allocation, and reversible phased implementation rather than speculative or partisan mandates.`,
-    actionableCivicTakeaways: [
-      `Publish open machine-readable telemetry and cost-incidence audits anchored to ${preset.primaryRecordAnchor}.`,
-      `Separate verifiable physical and fiscal measurements from value trade-offs, then test policy options across Global, In-Country, and Displaced/Diaspora voter cohorts.`,
-      `Require sunset clauses and independent third-party replication before scaling irreversible commitments.`,
-    ],
+    rounds: [{ roundNumber: 1, roundTitle: 'Round 1 · Published Work on Record', turns }],
+    correlatedCommonGround: 'None stated. No sourced positions are on file to compare.',
   };
 }

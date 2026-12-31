@@ -1,0 +1,80 @@
+name: Security
+on:
+  pull_request:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  audit:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, utp]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Surface high+ transitive advisories in summary
+        run: |
+          echo "### npm audit summary" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          (npm audit --audit-level=high || true) | tail -n 30 >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Enforce zero critical vulnerabilities
+        run: npm audit --audit-level=critical
+  secrets:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, utp]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run Gitleaks (isolated temp dir, Node-20-free)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          rm -f /tmp/gitleaks.tmp 2>/dev/null || true
+          if command -v gitleaks >/dev/null 2>&1; then
+            GL_BIN="$(command -v gitleaks)"
+          else
+            TMP_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/gitleaks.XXXXXX")"
+            curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz" -o "$TMP_DIR/gl.tgz"
+            tar -xzf "$TMP_DIR/gl.tgz" -C "$TMP_DIR" gitleaks
+            GL_BIN="$TMP_DIR/gitleaks"
+          fi
+          if [ -n "${BASE_SHA:-}" ] && [ -n "${HEAD_SHA:-}" ]; then
+            "$GL_BIN" git --redact --verbose --log-opts="${BASE_SHA}..${HEAD_SHA}"
+          else
+            "$GL_BIN" git --redact --verbose --log-opts="-n 50"
+          fi
+  dependencies:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, utp]
+    steps:
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+  codeql:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, utp]
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript,python
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4

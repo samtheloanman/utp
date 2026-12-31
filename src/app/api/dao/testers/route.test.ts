@@ -207,4 +207,15 @@ describe('/api/dao/testers', () => {
       p_tx_hash: VALID_TX,
     });
   });
+
+  it('returns 409 when a wallet or transaction hash already belongs to another tester', async () => {
+    mockRequireUser.mockResolvedValue({ user: { id: USER_ID }, accessToken: 'tok' });
+    mockRpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'duplicate key' } });
+    const send = (method: string, body: unknown) =>
+      new NextRequest('http://localhost/api/dao/testers', { method, body: JSON.stringify(body) });
+
+    expect((await POST(send('POST', { action: 'approve', userId: TARGET_ID }))).status).toBe(409);
+    expect((await POST(send('POST', { action: 'request', walletAddress: VALID_WALLET }))).status).toBe(409);
+    expect((await PATCH(send('PATCH', { passTxHash: VALID_TX }))).status).toBe(409);
+  });
 });

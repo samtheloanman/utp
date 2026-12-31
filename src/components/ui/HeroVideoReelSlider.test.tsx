@@ -51,5 +51,24 @@ describe('HeroVideoReelSlider', () => {
     expect(dialog.textContent).toContain('Lex Fridman Podcast');
     const iframe = dialog.querySelector('iframe');
     expect(iframe?.getAttribute('src')).toContain('https://www.youtube-nocookie.com/embed/Ghu6Od2nCuA');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Fair-Use Timestamped Source Clips/i })).toBeNull();
+  });
+
+  it('shows a graceful fallback when the hero video fails to load and preserves paused state across reel switch', () => {
+    render(<HeroVideoReelSlider ballotCount={24} totalVoices={1420} />);
+    const video = document.querySelector('video') as HTMLVideoElement;
+    fireEvent.error(video);
+    expect(screen.getByRole('status').textContent).toContain('failed to load');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Pause$/i }));
+    expect(screen.getByRole('button', { name: /^Resume$/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Skip \/ Next Reel/i }));
+    const nextVideo = document.querySelector('video') as HTMLVideoElement;
+    expect(nextVideo).not.toBeNull();
+    expect(nextVideo.autoplay).toBe(false);
+    expect(screen.getByRole('button', { name: /^Resume$/i })).toBeTruthy();
   });
 });

@@ -12,6 +12,19 @@ describe('/api/minds routes', () => {
     const svg = await res.text();
     expect(svg).toContain('<svg');
     expect(svg).toContain('AE');
+    expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+  });
+
+  it('returns 404 for an unknown or missing avatar slug', async () => {
+    for (const query of ['?slug=nobody-here', '']) {
+      const res = await getAvatar(new NextRequest(`http://localhost:3012/api/minds/avatar${query}`));
+      expect(res.status).toBe(404);
+    }
+  });
+
+  it.each(['null', '42', '"text"', 'true', '[]'])('rejects %s as a debate request body', async (body) => {
+    const res = await postDebate(new NextRequest('http://localhost:3012/api/minds/debate', { method: 'POST', body }));
+    expect(res.status).toBe(400);
   });
 
   it('rejects malformed debate requests with fewer than 2 minds and returns cited rounds for 2–4 minds', async () => {
@@ -35,7 +48,16 @@ describe('/api/minds routes', () => {
     expect(okRes.status).toBe(200);
     const json = await okRes.json();
     expect(json.debate.participants).toHaveLength(3);
-    expect(json.debate.rounds).toHaveLength(2);
+    expect(json.debate.rounds).toHaveLength(1);
     expect(json.debate.disclosure).toContain('AI Simulation Grounded in Published Works');
+  });
+});
+
+describe('/api/minds/debate body validation', () => {
+  it.each(['null', '42', '"text"'])('answers 400, not a crash, for the JSON body %s', async (body) => {
+    const res = await postDebate(
+      new NextRequest('http://localhost:3012/api/minds/debate', { method: 'POST', body }),
+    );
+    expect(res.status).toBe(400);
   });
 });

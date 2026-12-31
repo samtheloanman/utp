@@ -167,6 +167,13 @@ function runChecked(bin, args) {
   return res;
 }
 
+/** Rejects slugs that could leave the output folder or alter the roster lookup pattern. */
+function assertSafeSlug(slug, outDir) {
+  if (!/^[a-z0-9-]+$/.test(slug) || !resolve(outDir, `${slug}-60s.mp4`).startsWith(resolve(outDir) + sep)) {
+    throw new Error('--slug may contain only lowercase letters, digits and hyphens');
+  }
+}
+
 async function loadStoryboardForSlug(repoRoot, slug) {
   if (FLAGSHIP_STORYBOARDS[slug]) {
     return FLAGSHIP_STORYBOARDS[slug];
@@ -234,10 +241,13 @@ function buildBiographyAudio(workDir, story, durationSec) {
   const finalWav = join(workDir, `${story.slug}-60s.wav`);
 
   // Warm meditative piano + cello/indigo drone score (60.0s, YogaPal chiaroscuro mood)
+  if (!Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new Error(`Audio duration must be a positive number, got ${durationSec}`);
+  }
   const py = `
-import math, wave, array
+import math, sys, wave, array
 SR = 48000
-dur = ${durationSec}
+dur = float(sys.argv[1])
 n = int(SR * dur)
 buf = [0.0] * n
 progressions = [
@@ -270,13 +280,13 @@ for i in range(n):
   env = min(1.0, t / 1.2, (dur - t) / 1.8)
   buf[i] = max(-0.95, min(0.95, (drone + piano + chime) * env))
 pcm = array.array('h', (int(x * 32767) for x in buf))
-with wave.open(${JSON.stringify(scoreWav)}, 'wb') as w:
+with wave.open(sys.argv[2], 'wb') as w:
   w.setnchannels(1)
   w.setsampwidth(2)
   w.setframerate(SR)
   w.writeframes(pcm.tobytes())
 `;
-  runChecked('python3', ['-c', py]);
+  runChecked('python3', ['-c', py, String(durationSec), scoreWav]);
 
   const fullNarration =
     `${story.name}. ${story.chapters.map((c) => c.caption).join(' ')} ` +
@@ -658,6 +668,7 @@ async function main() {
 
   const stories = [];
   for (const s of requestedSlugs) {
+    assertSafeSlug(s, shortsOutDir);
     stories.push(await loadStoryboardForSlug(repoRoot, s));
   }
 

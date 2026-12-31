@@ -7,6 +7,10 @@
     {
       "path": "/api/anchor",
       "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/stories/ingest",
+      "schedule": "*/30 * * * *"
     }
   ]
 }

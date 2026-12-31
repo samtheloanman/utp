@@ -41,6 +41,7 @@ import { POST } from './route';
 import {
   deriveHumanPassNullifier,
   verifyHumanPassAttestation,
+  type HumanPassOnChainState,
 } from '@/lib/dao/humanPassAttestation';
 
 const USER_ID = '550e8400-e29b-41d4-a716-446655440000';
@@ -48,6 +49,19 @@ const TEST_ATTESTOR_KEY: Hex = keccak256(toHex('utp-test-humanpass-attestor-key'
 const CONTRACT_ADDR: Address = '0x1111111111111111111111111111111111111111';
 const WALLET_ADDR: Address = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 const RECOVERY_WALLET: Address = '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC';
+
+function onChainState(over: Partial<HumanPassOnChainState> = {}): HumanPassOnChainState {
+  return {
+    chainId: 31,
+    attestor: privateKeyToAccount(TEST_ATTESTOR_KEY).address,
+    dailyMintsLeft: BigInt(25),
+    nonce: BigInt(0),
+    passOfNullifier: BigInt(0),
+    passOfHolder: BigInt(0),
+    mintPaused: false,
+    ...over,
+  };
+}
 
 function makeReq(body: unknown) {
   return new NextRequest('http://localhost/api/dao/attest', {
@@ -64,12 +78,7 @@ describe('/api/dao/attest', () => {
     vi.stubEnv('NEXT_PUBLIC_HUMANPASS_ADDRESS', CONTRACT_ADDR);
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '31');
     mockRequireUser.mockResolvedValue({ user: { id: USER_ID }, accessToken: 'tok' });
-    mockReadOnChainState.mockResolvedValue({
-      nonce: BigInt(0),
-      passOfNullifier: BigInt(0),
-      passOfHolder: BigInt(0),
-      mintPaused: false,
-    });
+    mockReadOnChainState.mockResolvedValue(onChainState({ nonce: BigInt(0), passOfNullifier: BigInt(0), mintPaused: false }));
   });
 
   afterEach(() => {
@@ -159,12 +168,7 @@ describe('/api/dao/attest', () => {
       data: { user_id: USER_ID, status: 'approved', attested_at: null },
       error: null,
     });
-    mockReadOnChainState.mockResolvedValueOnce({
-      nonce: BigInt(1),
-      passOfNullifier: BigInt(1),
-      passOfHolder: BigInt(0),
-      mintPaused: false,
-    });
+    mockReadOnChainState.mockResolvedValueOnce(onChainState({ nonce: BigInt(1), passOfNullifier: BigInt(1), mintPaused: false }));
 
     const res = await POST(makeReq({ walletAddress: WALLET_ADDR }));
     expect(res.status).toBe(409);
@@ -175,12 +179,7 @@ describe('/api/dao/attest', () => {
       data: { user_id: USER_ID, status: 'approved', attested_at: null },
       error: null,
     });
-    mockReadOnChainState.mockResolvedValueOnce({
-      nonce: BigInt(0),
-      passOfNullifier: BigInt(0),
-      passOfHolder: BigInt(0),
-      mintPaused: true,
-    });
+    mockReadOnChainState.mockResolvedValueOnce(onChainState({ nonce: BigInt(0), passOfNullifier: BigInt(0), mintPaused: true }));
 
     const pausedRes = await POST(makeReq({ walletAddress: WALLET_ADDR }));
     expect(pausedRes.status).toBe(503);
@@ -188,6 +187,24 @@ describe('/api/dao/attest', () => {
     mockReadOnChainState.mockRejectedValueOnce(new Error('RPC timeout'));
     const rpcErrRes = await POST(makeReq({ walletAddress: WALLET_ADDR }));
     expect(rpcErrRes.status).toBe(503);
+  });
+
+  it.each([
+    ['the RPC is on another chain', { chainId: 30 }, 503],
+    ['the signing key is not the on-chain attestor', { attestor: RECOVERY_WALLET }, 503],
+    ['the daily mint limit is used up', { dailyMintsLeft: BigInt(0) }, 429],
+  ])('does not use up the one-time claim when %s', async (_label, over, status) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockMaybeSingle.mockResolvedValue({
+      data: { user_id: USER_ID, status: 'approved', attested_at: null },
+      error: null,
+    });
+    mockReadOnChainState.mockResolvedValueOnce(onChainState(over));
+
+    const res = await POST(makeReq({ walletAddress: WALLET_ADDR }));
+    expect(res.status).toBe(status);
+    expect((await res.json()).signature).toBeUndefined();
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it('signs and returns a verifiable EIP-712 attestation for an approved tester', async () => {
@@ -230,12 +247,7 @@ describe('/api/dao/attest', () => {
       data: { user_id: USER_ID, status: 'approved', attested_at: null },
       error: null,
     });
-    mockReadOnChainState.mockResolvedValueOnce({
-      nonce: BigInt(1),
-      passOfNullifier: BigInt(0),
-      passOfHolder: BigInt(0),
-      mintPaused: false,
-    });
+    mockReadOnChainState.mockResolvedValueOnce(onChainState({ nonce: BigInt(1), passOfNullifier: BigInt(0), mintPaused: false }));
     mockRpc.mockResolvedValue({
       data: { user_id: USER_ID, status: 'approved', attested_at: '2026-12-23T11:00:00.000Z' },
       error: null,

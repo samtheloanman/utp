@@ -1,9 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
-import type {
-  ArticleSolutionSummary,
-  CitedArticleSource,
-  PublishedEditorialArticle,
+import {
+  safeHref,
+  type ArticleSolutionSummary,
+  type CitedArticleSource,
+  type PublishedEditorialArticle,
 } from './syndication';
 
 interface EditorialArticleRow {
@@ -39,10 +40,11 @@ function parseCitedSources(raw: unknown): CitedArticleSource[] {
   for (const entry of raw) {
     if (entry && typeof entry === 'object') {
       const rec = entry as Record<string, unknown>;
-      if (typeof rec.name === 'string' && typeof rec.url === 'string') {
+      const url = typeof rec.url === 'string' ? safeHref(rec.url) : null;
+      if (typeof rec.name === 'string' && url) {
         out.push({
           name: rec.name,
-          url: rec.url,
+          url,
           ...(typeof rec.lens === 'string' ? { lens: rec.lens } : {}),
         });
       }

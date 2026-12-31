@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { SCALES, Issue, photoUrl } from '@/lib/data';
 import { Icon, BrandMark, Flag, CAT_COLOR } from './icons';
 import Link from 'next/link';
 import { DataStatusBadge } from './DataStatusBadge';
 import { createBrowserSupabaseClient } from '@/lib/supabaseAuth/browser';
+import { resolveTopicImage } from '@/lib/topicMedia';
 
 export function fmt(n: number) {
   if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
@@ -19,13 +21,16 @@ export function scaleMeta(key: string) {
 }
 
 export function isResolvableMediaId(id: string): boolean {
-  return Boolean(id && (id.startsWith('photo-') || id.startsWith('https://') || id.startsWith('/')));
+  if (!id) return false;
+  if (id.startsWith('//')) return false;
+  return id.startsWith('photo-') || id.startsWith('https://') || id.startsWith('/');
 }
 
 export function Media({ id, cat, ratio = '16 / 9', children }: { id: string, cat: string, ratio?: string, children?: React.ReactNode }) {
   const [ok, setOk] = useState(true);
   const color = CAT_COLOR[cat] || 'var(--primary-deep)';
-  const imgSrc = id.startsWith('https://') || id.startsWith('/') ? id : photoUrl(id, 700);
+  const isDirectUrl = id.startsWith('https://') || (id.startsWith('/') && !id.startsWith('//'));
+  const imgSrc = isDirectUrl ? id : photoUrl(id, 700);
   return (
     <div className="media" style={{ '--cat': color, aspectRatio: ratio } as React.CSSProperties}>
       <div className="media-bg" />
@@ -172,6 +177,8 @@ export function IssueCard({ issue, vote, onVote, onOpen }: { issue: Issue, vote:
   );
 }
 
+import type { IssueAnalysis } from '@/lib/civic/issueAnalysis';
+
 export interface BallotOption {
   id: string;
   option_key: string;
@@ -189,6 +196,7 @@ export interface Ballot {
   cohort_totals: Record<string, number>;
   created_at: string;
   closes_at: string | null;
+  ai_analysis?: IssueAnalysis | null;
 }
 
 export function BallotCard({
@@ -205,9 +213,11 @@ export function BallotCard({
 
   const cohortTotal = ballot.cohort_totals[selectedCohort] || 0;
 
+  const topicImage = resolveTopicImage(ballot);
+
   return (
     <article className="icard" style={{ cursor: 'default' }}>
-      <Media id="" cat={ballot.category}>
+      <Media id={topicImage} cat={ballot.category}>
         <div className="media-chips">
           <span className="mchip"><Icon name="poll" size={13} stroke={2} />Priority Topic</span>
           <span className="mchip"><Icon name={ballot.category} size={13} stroke={2} />{ballot.category}</span>
@@ -281,9 +291,30 @@ export function BallotCard({
   );
 }
 
+const DESKTOP_NAV_LINKS = [
+  { href: '/bills', label: 'Bills', icon: 'doc', section: 'Explore' },
+  { href: '/legislature', label: 'Legislature', icon: 'gov', section: 'Explore' },
+  { href: '/coverage', label: 'Coverage', icon: 'regional', section: 'Explore' },
+  { href: '/news', label: 'News', icon: 'news', section: 'Explore' },
+  { href: '/minds', label: '2,000 Minds', icon: 'spark', section: 'Explore' },
+  { href: '/debates', label: 'Debates', icon: 'debate', section: 'Civic Tools' },
+  { href: '/learn', label: 'Learn', icon: 'book', section: 'Civic Tools' },
+  { href: '/verify', label: 'Verify', icon: 'shield', section: 'Civic Tools' },
+  { href: '/propose', label: 'Propose', icon: 'bolt', section: 'Civic Tools' },
+  { href: '/get-involved', label: 'Get involved', icon: 'spark', section: 'Civic Tools' },
+] as const;
+
 export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (q: string) => void, onHome?: () => void }) {
   const router = useRouter();
   const [authenticated, setAuthenticated] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -308,11 +339,59 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const getFocusable = () => {
+      const container = drawerRef.current;
+      if (!container) return [] as HTMLElement[];
+      return Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+    };
+
+    const focusables = getFocusable();
+    focusables[0]?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const items = getFocusable();
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    const toggleEl = menuToggleRef.current;
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      toggleEl?.focus();
+    };
+  }, [mobileMenuOpen]);
+
   const handleSignIn = () => {
+    setMobileMenuOpen(false);
     router.push('/login');
   };
 
   const handleSignOut = async () => {
+    setMobileMenuOpen(false);
     const supabase = createBrowserSupabaseClient();
     try {
       await supabase?.auth?.signOut?.();
@@ -323,6 +402,7 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
   };
   
   const handleHome = () => {
+    setMobileMenuOpen(false);
     if (onHome) {
       onHome();
     } else {
@@ -330,45 +410,149 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
     }
   };
 
+  const mobileDrawer =
+    mobileMenuOpen && mounted
+      ? createPortal(
+          <div
+            className="mobile-drawer-backdrop"
+            role="presentation"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <div
+              id="utp-mobile-drawer"
+              ref={drawerRef}
+              className="mobile-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Site navigation menu"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mobile-drawer-head">
+                <button type="button" className="brand" onClick={handleHome} aria-label="Uniting the People home">
+                  <BrandMark size={30} />
+                  <div className="brand-name">
+                    <b>Uniting the People</b>
+                    <span>Civic Menu</span>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className="mobile-menu-toggle"
+                  aria-label="Close navigation menu"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  <Icon name="close" size={20} stroke={2} />
+                </button>
+              </div>
+
+              {(['Explore', 'Civic Tools'] as const).map((section) => (
+                <div key={section} className="mobile-drawer-section">
+                  <span className="mobile-drawer-label">{section}</span>
+                  <div className="mobile-drawer-list">
+                    {DESKTOP_NAV_LINKS.filter((l) => l.section === section).map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className="mobile-drawer-link"
+                        onClick={() => setMobileMenuOpen(false)}
+                      >
+                        <Icon name={item.icon} size={18} stroke={1.9} />
+                        <span>{item.label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+              <div className="mobile-drawer-foot">
+                {authenticated ? (
+                  <>
+                    <Link
+                      href="/account"
+                      className="btn btn-ghost btn-block"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Account &amp; Receipts
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-block"
+                      style={{ background: 'var(--for)', color: 'white', border: 'none' }}
+                      onClick={handleSignOut}
+                    >
+                      Sign Out
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-block"
+                    style={{ background: 'var(--accent)', color: 'white', border: 'none' }}
+                    onClick={handleSignIn}
+                  >
+                    Sign In to Vote
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
-    <header className="topbar">
-      <div className="topbar-inner">
-        <div className="brand" onClick={handleHome} style={{ cursor: 'pointer' }}>
-          <BrandMark size={36} />
-          <div className="brand-name">
-            <b>Uniting the People</b>
-            <span>Make your voice heard</span>
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <button type="button" className="brand" onClick={handleHome} aria-label="Uniting the People home">
+            <BrandMark size={36} />
+            <div className="brand-name">
+              <b>Uniting the People</b>
+              <span>Make your voice heard</span>
+            </div>
+          </button>
+
+          {onQuery && (
+            <div className="searchbox">
+              <Icon name="search" size={16} stroke={2} />
+              <input 
+                value={query || ''} 
+                onChange={(e) => onQuery(e.target.value)} 
+                placeholder="Search issues, places, topics" 
+              />
+            </div>
+          )}
+
+          <nav className="topbar-actions" aria-label="Primary navigation">
+            {DESKTOP_NAV_LINKS.map((item) => (
+              <Link key={item.href} href={item.href} className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>
+                {item.label}
+              </Link>
+            ))}
+            {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}
+          </nav>
+
+          <div className="topbar-right-controls">
+            {authenticated ? (
+              <button type="button" className="btn btn-sm topbar-auth-btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
+            ) : (
+              <button type="button" className="btn btn-sm topbar-auth-btn" style={{ background: 'var(--accent)', color: 'white', border: 'none' }} onClick={handleSignIn}>Sign In</button>
+            )}
+            <button
+              ref={menuToggleRef}
+              type="button"
+              className="mobile-menu-toggle"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="utp-mobile-drawer"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              <Icon name={mobileMenuOpen ? 'close' : 'menu'} size={22} stroke={2} />
+            </button>
           </div>
         </div>
-
-        {onQuery && (
-          <div className="searchbox">
-            <Icon name="search" size={16} stroke={2} />
-            <input 
-              value={query || ''} 
-              onChange={(e) => onQuery(e.target.value)} 
-              placeholder="Search issues, places, topics" 
-            />
-          </div>
-        )}
-
-        <nav className="topbar-actions" aria-label="Primary navigation">
-          <Link href="/bills" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Bills</Link>
-          <Link href="/legislature" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Legislature</Link>
-          <Link href="/coverage" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Coverage</Link>
-          <Link href="/news" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>News</Link>
-          <Link href="/minds" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>2,000 Minds</Link>
-          <Link href="/debates" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Debates</Link>
-          <Link href="/verify" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Verify</Link>
-          <Link href="/propose" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Propose</Link>
-          {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}
-          {authenticated ? (
-            <button className="btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
-          ) : (
-            <button className="btn" style={{ background: 'var(--accent)', color: 'white', border: 'none' }} onClick={handleSignIn}>Sign In</button>
-          )}
-        </nav>
-      </div>
-    </header>
+      </header>
+      {mobileDrawer}
+    </>
   );
 }

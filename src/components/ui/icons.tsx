@@ -245,6 +245,36 @@ export const ICON_NODES: Record<string, React.ReactNode> = {
       <path d="M16 5h5v5" />
     </>
   ),
+  menu: (
+    <>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </>
+  ),
+  close: (
+    <>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </>
+  ),
+  poll: (
+    <>
+      <rect x="4" y="12" width="4" height="8" rx="1" />
+      <rect x="10" y="6" width="4" height="14" rx="1" />
+      <rect x="16" y="9" width="4" height="11" rx="1" />
+    </>
+  ),
+  news: (
+    <>
+      <path d="M4 5h13a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5Z" />
+      <path d="M18 9h2a1 1 0 0 1 1 1v7a3 3 0 0 1-3 3" />
+      <path d="M8 9h6M8 13h6M8 17h4" />
+    </>
+  ),
+  debate: (
+    <>
+      <path d="M21 12a8 8 0 0 1-8 8H5l2.5-2.5A8 8 0 1 1 21 12Z" />
+      <path d="M8.5 11.5h7M8.5 14.5h4.5" />
+    </>
+  ),
 };
 
 export const CAT_COLOR: Record<string, string> = {

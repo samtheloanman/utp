@@ -393,20 +393,68 @@ export default function EditorialDeskPage() {
                     </div>
                   )}
                   {packets[a.id] && (
-                    <div style={{ marginTop: '0.75rem', display: 'grid', gap: '0.5rem' }}>
-                      <pre
-                        style={{
-                          whiteSpace: 'pre-wrap',
-                          fontSize: '0.78rem',
-                          padding: '0.7rem',
-                          background: 'var(--surface-2)',
-                          border: '1px solid var(--border)',
-                          borderRadius: 'var(--r-sm, 9px)',
-                          color: 'var(--ink)',
-                        }}
-                      >
-                        {packets[a.id].pressPitchText}
-                      </pre>
+                    <div style={{ marginTop: '0.75rem', display: 'grid', gap: '0.75rem' }}>
+                      <div>
+                        <strong style={{ display: 'block', fontSize: '0.78rem', marginBottom: '0.3rem', color: 'var(--ink)' }}>
+                          Press Pitch Brief
+                        </strong>
+                        <pre
+                          style={{
+                            whiteSpace: 'pre-wrap',
+                            fontSize: '0.78rem',
+                            padding: '0.7rem',
+                            margin: 0,
+                            background: 'var(--surface-2)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--r-sm, 9px)',
+                            color: 'var(--ink)',
+                          }}
+                        >
+                          {packets[a.id].pressPitchText}
+                        </pre>
+                      </div>
+                      <div>
+                        <strong style={{ display: 'block', fontSize: '0.78rem', marginBottom: '0.3rem', color: 'var(--ink)' }}>
+                          Substack / Ghost HTML Export
+                        </strong>
+                        <pre
+                          style={{
+                            whiteSpace: 'pre-wrap',
+                            fontSize: '0.74rem',
+                            padding: '0.7rem',
+                            margin: 0,
+                            maxHeight: 200,
+                            overflow: 'auto',
+                            background: 'var(--surface-2)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--r-sm, 9px)',
+                            color: 'var(--ink)',
+                          }}
+                        >
+                          {packets[a.id].substackGhostHtml}
+                        </pre>
+                      </div>
+                      <div>
+                        <strong style={{ display: 'block', fontSize: '0.78rem', marginBottom: '0.3rem', color: 'var(--ink)' }}>
+                          Medium Canonical Markdown Export
+                        </strong>
+                        <pre
+                          style={{
+                            whiteSpace: 'pre-wrap',
+                            fontSize: '0.74rem',
+                            padding: '0.7rem',
+                            margin: 0,
+                            maxHeight: 200,
+                            overflow: 'auto',
+                            background: 'var(--surface-2)',
+                            border: '1px solid var(--border)',
+                            borderRadius: 'var(--r-sm, 9px)',
+                            color: 'var(--ink)',
+                          }}
+                        >
+                          {packets[a.id].mediumCanonicalMarkdown}
+                        </pre>
+                      </div>
                     </div>
                   )}
                 </div>

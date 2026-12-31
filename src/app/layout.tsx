@@ -6,6 +6,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { FeedbackWidget } from "@/components/feedback/FeedbackWidget";
 import { GlobalNav } from "@/components/ui/GlobalNav";
+import { MobileBottomNav } from "@/components/ui/MobileBottomNav";
 
 export const metadata: Metadata = {
   title: "Uniting the People",
@@ -26,6 +27,7 @@ export default function RootLayout({
             {children}
           </SmoothScroll>
           <FeedbackWidget />
+          <MobileBottomNav />
         </Providers>
         <Analytics />
         <SpeedInsights />

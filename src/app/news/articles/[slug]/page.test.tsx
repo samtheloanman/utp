@@ -49,4 +49,39 @@ describe('Public Human-Finalized Article Page (/news/articles/[slug])', () => {
     expect(screen.getByText(/Firstpost/i)).toBeTruthy();
     expect(screen.getByText(/Ring-Fence Hyperscale Transmission Upgrades/i)).toBeTruthy();
   });
+
+  it('escapes JSON-LD script tags and refuses unsafe citation href schemes', async () => {
+    const store = await import('@/lib/news/editorialStore');
+    vi.mocked(store.getPublishedEditorialArticleBySlug).mockResolvedValueOnce({
+      id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+      slug: 'xss-check',
+      title: 'Title </script><script>alert(1)</script>',
+      subtitle: null,
+      finalSummary: 'Summary',
+      finalBody: 'Body paragraph.',
+      keyTakeaways: [],
+      citedSources: [
+        { name: 'Evil Link', url: 'javascript:alert(1)' },
+        { name: 'Proto Relative', url: '//evil.example/x' },
+        { name: 'Safe Source', url: 'https://example.org/report' },
+      ],
+      correlatedSolutions: [],
+      status: 'published',
+      license: 'CC-BY-4.0',
+      publishedAt: '2026-12-26T18:00:00.000Z',
+      approvedAt: '2026-12-26T18:00:00.000Z',
+      humanEditorId: '11111111-1111-4111-8111-111111111111',
+    });
+
+    const jsx = await PublishedArticlePage({ params: Promise.resolve({ slug: 'xss-check' }) });
+    const { container } = render(jsx);
+
+    const ldJson = container.querySelector('script[type="application/ld+json"]')?.innerHTML ?? '';
+    expect(ldJson).not.toContain('</script>');
+    expect(ldJson).toContain('\\u003c/script\\u003e');
+
+    expect(screen.queryByRole('link', { name: /Evil Link/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Proto Relative/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /Safe Source/i }).getAttribute('href')).toBe('https://example.org/report');
+  });
 });
