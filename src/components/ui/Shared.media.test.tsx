@@ -65,6 +65,14 @@ describe('Media, BallotCard topic photography & mobile TopBar drawer', () => {
     expect(img?.src).toContain('images.unsplash.com/photo-1529107386315-e1a2ed48a620');
   });
 
+  it('rejects protocol-relative // URLs in isResolvableMediaId', async () => {
+    const { isResolvableMediaId } = await import('./Shared');
+    expect(isResolvableMediaId('//evil.example/tracker.png')).toBe(false);
+    expect(isResolvableMediaId('/images/topics/topic-ai-grid.jpg')).toBe(true);
+    expect(isResolvableMediaId('https://example.com/a.jpg')).toBe(true);
+    expect(isResolvableMediaId('photo-1529107386315-e1a2ed48a620')).toBe(true);
+  });
+
   it('opens and closes the dedicated mobile navigation drawer', () => {
     render(<TopBar />);
     const openBtn = screen.getByRole('button', { name: 'Open navigation menu' });
@@ -72,6 +80,7 @@ describe('Media, BallotCard topic photography & mobile TopBar drawer', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Site navigation menu' });
     expect(dialog).toBeInTheDocument();
+    expect(dialog.closest('header')).toBeNull();
     expect(screen.getByText('Civic Tools')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });

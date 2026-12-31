@@ -82,21 +82,41 @@ test('mobile home uses dedicated drawer + bottom tab bar, zero horizontal overfl
   );
   expect(overflowPx).toBeLessThanOrEqual(1);
 
+  // Feedback widget must sit cleanly above the bottom tab bar with zero overlap
+  const bottomNavBox = await bottomNav.boundingBox();
+  const feedbackBtn = page.getByRole('button', { name: /feedback/i });
+  if ((await feedbackBtn.count()) > 0 && bottomNavBox) {
+    const fbBox = await feedbackBtn.boundingBox();
+    expect(fbBox).not.toBeNull();
+    if (fbBox) {
+      expect(fbBox.y + fbBox.height).toBeLessThanOrEqual(bottomNavBox.y + 1);
+    }
+  }
+
   // Every Priority Topic card renders a loaded local editorial photo
   const topicImgs = page.locator('.icard img.media-img');
   await expect(topicImgs).toHaveCount(2);
   for (let i = 0; i < 2; i += 1) {
     const img = topicImgs.nth(i);
+    await img.scrollIntoViewIfNeeded();
     await expect(img).toBeVisible();
-    const naturalWidth = await img.evaluate((el: HTMLImageElement) => el.naturalWidth);
-    expect(naturalWidth).toBeGreaterThan(0);
+    await expect
+      .poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth), { timeout: 5000 })
+      .toBeGreaterThan(0);
   }
 
-  // Open mobile drawer and verify navigation groups
+  // Open mobile drawer and verify full-viewport portaled layout + link clickability
   await menuBtn.click();
   const drawer = page.getByRole('dialog', { name: 'Site navigation menu' });
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('link', { name: 'Legislature' })).toBeVisible();
+  const drawerBox = await drawer.boundingBox();
+  expect(drawerBox).not.toBeNull();
+  if (drawerBox) {
+    expect(drawerBox.height).toBeGreaterThanOrEqual(840);
+  }
+  const legislatureLink = drawer.getByRole('link', { name: 'Legislature' });
+  await expect(legislatureLink).toBeVisible();
+  await legislatureLink.click({ trial: true });
   await expect(drawer.getByRole('link', { name: 'Verify' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
