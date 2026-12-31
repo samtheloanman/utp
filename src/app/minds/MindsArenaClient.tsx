@@ -3,24 +3,37 @@
 import React, { useMemo, useState } from 'react';
 import { TopBar } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
-import {
-  FEATURED_BIOGRAPHY_SHORTS,
-  MANDATORY_SIMULATION_DISCLOSURE,
-  MIND_DOMAINS,
+import type {
+  BiographyShortSpec,
   MindDomain,
   MindEra,
-  searchMinds,
-  getMindBySlug,
+  MindProfile,
 } from '@/lib/minds/catalog';
-import {
-  DEBATE_TOPICS,
-  simulateCitedDebate,
+import type {
+  DebateTopicPreset,
   SimulatedDebateResult,
 } from '@/lib/minds/debateEngine';
 
-export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }) {
-  const startPreset =
-    DEBATE_TOPICS.find((t) => t.id === initialTopicId) ?? DEBATE_TOPICS[0];
+interface MindsArenaClientProps {
+  initialTopicId?: string;
+  roster: readonly MindProfile[];
+  domains: readonly MindDomain[];
+  disclosure: string;
+  shorts: readonly BiographyShortSpec[];
+  topics: readonly DebateTopicPreset[];
+  initialDebate: SimulatedDebateResult;
+}
+
+export function MindsArenaClient({
+  initialTopicId,
+  roster,
+  domains,
+  disclosure,
+  shorts,
+  topics,
+  initialDebate,
+}: MindsArenaClientProps) {
+  const startPreset = topics.find((t) => t.id === initialTopicId) ?? topics[0];
 
   const [eraFilter, setEraFilter] = useState<MindEra | 'all'>('all');
   const [domainFilter, setDomainFilter] = useState<MindDomain | 'all'>('all');
@@ -32,23 +45,27 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([
     ...startPreset.suggestedSlugs,
   ]);
-  const [debate, setDebate] = useState<SimulatedDebateResult>(() =>
-    simulateCitedDebate({
-      topicId: startPreset.id,
-      mindSlugs: [...startPreset.suggestedSlugs],
-    }),
-  );
+  const [debate, setDebate] = useState<SimulatedDebateResult>(initialDebate);
   const [simulating, setSimulating] = useState(false);
+  const [debateNotice, setDebateNotice] = useState('');
 
-  const matchingMinds = useMemo(
-    () =>
-      searchMinds({
-        era: eraFilter,
-        domain: domainFilter,
-        query,
-      }),
-    [eraFilter, domainFilter, query],
-  );
+  const bySlug = useMemo(() => new Map(roster.map((m) => [m.slug, m])), [roster]);
+
+  const matchingMinds = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return roster.filter((m) => {
+      if (eraFilter !== 'all' && m.era !== eraFilter) return false;
+      if (domainFilter !== 'all' && m.domain !== domainFilter) return false;
+      if (!q) return true;
+      return (
+        m.name.toLowerCase().includes(q) ||
+        m.contextLine.toLowerCase().includes(q) ||
+        m.signatureFramework.toLowerCase().includes(q) ||
+        m.publishedAnchor.toLowerCase().includes(q) ||
+        m.domain.toLowerCase().includes(q)
+      );
+    });
+  }, [roster, eraFilter, domainFilter, query]);
 
   const visibleMinds = useMemo(
     () => matchingMinds.slice(0, visibleCount),
@@ -57,10 +74,9 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
 
   const handleSelectPreset = (nextTopicId: string) => {
     setTopicId(nextTopicId);
-    const preset = DEBATE_TOPICS.find((t) => t.id === nextTopicId) ?? DEBATE_TOPICS[0];
-    const slugs = [...preset.suggestedSlugs];
-    setSelectedSlugs(slugs);
-    setDebate(simulateCitedDebate({ topicId: preset.id, mindSlugs: slugs }));
+    const preset = topics.find((t) => t.id === nextTopicId) ?? topics[0];
+    setSelectedSlugs([...preset.suggestedSlugs]);
+    setDebateNotice('Preset selected. Run "Generate Cited Exchange" to load the simulated turns.');
   };
 
   const toggleMindSelection = (slug: string) => {
@@ -77,6 +93,7 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
 
   const handleRunDebate = async () => {
     setSimulating(true);
+    setDebateNotice('');
     try {
       const res = await fetch('/api/minds/debate', {
         method: 'POST',
@@ -94,21 +111,9 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
           return;
         }
       }
-      setDebate(
-        simulateCitedDebate({
-          topicId,
-          customQuestion,
-          mindSlugs: selectedSlugs,
-        }),
-      );
+      setDebateNotice('Debate simulator is temporarily unavailable. Please try again.');
     } catch {
-      setDebate(
-        simulateCitedDebate({
-          topicId,
-          customQuestion,
-          mindSlugs: selectedSlugs,
-        }),
-      );
+      setDebateNotice('Debate simulator is temporarily unavailable. Please try again.');
     } finally {
       setSimulating(false);
     }
@@ -123,7 +128,7 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
           <div>
             <span className="minds-disclosure">
               <Icon name="shield" size={14} stroke={2} />
-              {MANDATORY_SIMULATION_DISCLOSURE}
+              {disclosure}
             </span>
             <h1 className="reel-headline">
               2,000 Historical & Contemporary Minds: Cited Debates & 1-Minute Biography Shorts
@@ -166,7 +171,7 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
         </div>
 
         <section className="minds-shorts-grid" aria-label="1-Minute Animated Biography Shorts">
-          {FEATURED_BIOGRAPHY_SHORTS.map((item) => (
+          {shorts.map((item) => (
             <article key={item.slug} className="short-card">
               <div className="short-video-wrap">
                 <video
@@ -219,7 +224,7 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
                   fontSize: '.88rem',
                 }}
               >
-                {DEBATE_TOPICS.map((t) => (
+                {topics.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.title}
                   </option>
@@ -256,7 +261,7 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
               </span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 8 }}>
                 {selectedSlugs.map((slug) => {
-                  const m = getMindBySlug(slug);
+                  const m = bySlug.get(slug);
                   if (!m) return null;
                   return (
                     <button
@@ -282,6 +287,22 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
               <Icon name="spark" size={15} stroke={2} />
               {simulating ? 'Simulating Cited Exchange…' : 'Generate Cited Exchange'}
             </button>
+
+            {debateNotice && (
+              <p
+                role="status"
+                style={{
+                  margin: 0,
+                  padding: '8px 11px',
+                  borderRadius: 'var(--r-sm)',
+                  background: 'var(--accent-soft)',
+                  color: 'var(--ink)',
+                  fontSize: '.8rem',
+                }}
+              >
+                {debateNotice}
+              </p>
+            )}
 
             <p style={{ margin: 0, fontSize: '.76rem', color: 'var(--muted)' }}>
               {debate.disclosure}
@@ -394,7 +415,7 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
           >
             All Domains
           </button>
-          {MIND_DOMAINS.map((dom) => (
+          {domains.map((dom) => (
             <button
               key={dom}
               type="button"
@@ -409,57 +430,70 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
           ))}
         </div>
 
-        {matchingMinds.length === 0 && (
-          <p role="status">No minds match that search. Try a name, a framework or a published work.</p>
-        )}
-
-        <section className="minds-roster-grid" aria-label="2,000 Minds Roster">
-          {visibleMinds.map((mind) => {
-            const isSelected = selectedSlugs.includes(mind.slug);
-            return (
-              <article
-                key={mind.slug}
-                className={`mind-card ${isSelected ? 'selected' : ''}`}
-              >
-                <div className="mind-card-head">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={mind.avatarUrl}
-                    alt={mind.name}
-                    className="mind-avatar"
-                    loading="lazy"
-                  />
-                  <div style={{ minWidth: 0 }}>
-                    <span className="mono" style={{ fontSize: '.7rem', color: 'var(--primary-deep)' }}>
-                      {mind.era === 'historical_1000' ? 'HISTORICAL' : 'CONTEMPORARY'} #{mind.rank}
-                    </span>
-                    <h3 style={{ margin: '2px 0', fontSize: '1rem' }}>{mind.name}</h3>
-                    <span style={{ fontSize: '.76rem', color: 'var(--muted)' }}>
-                      {mind.contextLine} · {mind.domain}
-                    </span>
+        {matchingMinds.length === 0 ? (
+          <div
+            role="status"
+            style={{
+              padding: '28px 20px',
+              textAlign: 'center',
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              borderRadius: 'var(--r-md)',
+              color: 'var(--muted)',
+              fontSize: '.92rem',
+            }}
+          >
+            No minds match your current filters. Try clearing the search or choosing another domain.
+          </div>
+        ) : (
+          <section className="minds-roster-grid" aria-label="2,000 Minds Roster">
+            {visibleMinds.map((mind) => {
+              const isSelected = selectedSlugs.includes(mind.slug);
+              return (
+                <article
+                  key={mind.slug}
+                  className={`mind-card ${isSelected ? 'selected' : ''}`}
+                >
+                  <div className="mind-card-head">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mind.avatarUrl}
+                      alt={mind.name}
+                      className="mind-avatar"
+                      loading="lazy"
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <span className="mono" style={{ fontSize: '.7rem', color: 'var(--primary-deep)' }}>
+                        {mind.era === 'historical_1000' ? 'HISTORICAL' : 'CONTEMPORARY'} #{mind.rank}
+                      </span>
+                      <h3 style={{ margin: '2px 0', fontSize: '1rem' }}>{mind.name}</h3>
+                      <span style={{ fontSize: '.76rem', color: 'var(--muted)' }}>
+                        {mind.contextLine} · {mind.domain}
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                <p style={{ margin: 0, fontSize: '.84rem', color: 'var(--ink-soft)', lineHeight: 1.45 }}>
-                  <b>Framework:</b> {mind.signatureFramework}
-                </p>
-                <span className="mono" style={{ fontSize: '.73rem', color: 'var(--muted)' }}>
-                  Anchor: {mind.publishedAnchor}
-                </span>
+                  <p style={{ margin: 0, fontSize: '.84rem', color: 'var(--ink-soft)', lineHeight: 1.45 }}>
+                    <b>Framework:</b> {mind.signatureFramework}
+                  </p>
+                  <span className="mono" style={{ fontSize: '.73rem', color: 'var(--muted)' }}>
+                    Anchor: {mind.publishedAnchor}
+                  </span>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 6 }}>
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-ghost'}`}
-                    onClick={() => toggleMindSelection(mind.slug)}
-                  >
-                    {isSelected ? 'In Debate Panel ✓' : '+ Add to Debate'}
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </section>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto', paddingTop: 6 }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-ghost'}`}
+                      onClick={() => toggleMindSelection(mind.slug)}
+                    >
+                      {isSelected ? 'In Debate Panel ✓' : '+ Add to Debate'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
 
         {visibleCount < matchingMinds.length && (
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: 22 }}>

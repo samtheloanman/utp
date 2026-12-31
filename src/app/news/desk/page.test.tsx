@@ -84,6 +84,8 @@ describe('Human Editorial Gate Desk (/news/desk)', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/Pitch brief citing Firstpost/i)).toBeTruthy();
+      expect(screen.getByText(/<article>Creative Commons CC-BY-4\.0<\/article>/i)).toBeTruthy();
+      expect(screen.getByText(/# Verified Grid Report/i)).toBeTruthy();
     });
   });
 });

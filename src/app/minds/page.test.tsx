@@ -66,6 +66,10 @@ describe('/minds 2,000-Minds Arena & 1-Minute Biography Shorts', () => {
       expect(screen.getByText(/Round 1 · Published Work on Record/i)).toBeTruthy();
       expect(screen.getByText(/Correlated Common Ground/i)).toBeTruthy();
     });
+
+    fireEvent.change(searchInput, { target: { value: 'zzzz-no-match-mind' } });
+    expect(screen.getByRole('status').textContent).toContain('No minds match');
+    expect(document.querySelector('.minds-roster-grid')).toBeNull();
   });
 });
 

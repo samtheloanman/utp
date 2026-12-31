@@ -4,6 +4,28 @@ import { notFound } from 'next/navigation';
 import { getPublishedEditorialArticleBySlug } from '@/lib/news/editorialStore';
 import { buildArticleJsonLd, buildSyndicationPackets } from '@/lib/news/syndication';
 
+// Local guards until Track A1 merges shared safeJsonLd/safeHref in src/lib/.
+function safeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+}
+
+function safeHref(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export const revalidate = 300;
 
 interface PageProps {
@@ -26,7 +48,7 @@ export default async function PublishedArticlePage({ params }: PageProps) {
     <main style={{ maxWidth: 820, margin: '0 auto', padding: '2.25rem 1.25rem 4rem' }}>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       <nav style={{ marginBottom: '1rem', fontSize: '0.86rem' }}>
         <Link href="/news" style={{ color: 'var(--primary-deep)', fontWeight: 600 }}>
@@ -121,19 +143,26 @@ export default async function PublishedArticlePage({ params }: PageProps) {
             Verified Sources Compared ({article.citedSources.length})
           </h2>
           <ul style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: 1.7 }}>
-            {article.citedSources.map((src) => (
-              <li key={src.url}>
-                <a
-                  href={src.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'var(--primary-deep)', fontWeight: 600 }}
-                >
-                  {src.name} ↗
-                </a>
-                {src.lens ? <span style={{ color: 'var(--muted)', fontSize: '0.84rem' }}> ({src.lens})</span> : null}
-              </li>
-            ))}
+            {article.citedSources.map((src) => {
+              const href = safeHref(src.url);
+              return (
+                <li key={src.url}>
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--primary-deep)', fontWeight: 600 }}
+                    >
+                      {src.name} ↗
+                    </a>
+                  ) : (
+                    <span style={{ color: 'var(--ink-soft)', fontWeight: 600 }}>{src.name}</span>
+                  )}
+                  {src.lens ? <span style={{ color: 'var(--muted)', fontSize: '0.84rem' }}> ({src.lens})</span> : null}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
