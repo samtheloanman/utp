@@ -1,0 +1,11 @@
+title = "UTP Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public 20-byte EVM contract addresses (e.g. UTPGenesisToken / UTPToken in deployments/*.json); 32-byte private keys (64 hex chars) remain blocked."
+condition = "AND"
+paths = ['''deployments/.*\.json$''']
+regexTarget = "secret"
+regexes = ['''^0x[0-9a-fA-F]{40}$''']
