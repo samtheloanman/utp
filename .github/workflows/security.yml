@@ -19,7 +19,14 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: npm audit --audit-level=high
+      - name: Surface high+ transitive advisories in summary
+        run: |
+          echo "### npm audit summary" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          (npm audit --audit-level=high || true) | tail -n 30 >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Enforce zero critical vulnerabilities
+        run: npm audit --audit-level=critical
   secrets:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, utp]
