@@ -461,7 +461,7 @@
 
 /* Single-row Polymarket sticky TopBar additions */
 .topbar-inner{gap:16px;padding:10px 24px;max-width:1440px;}
-.topbar-actions{margin-left:0;gap:2px;}
+.topbar-actions{margin-left:0;gap:2px;overflow:visible;}
 .topbar-search-center{margin:0 auto;max-width:420px;padding:7px 14px;background:var(--surface-2);}
 .search-kbd{font-size:.7rem;padding:1px 6px;border-radius:5px;border:1px solid var(--border-2);color:var(--muted);background:var(--surface);}
 .topbar-cta-pill{border-radius:var(--r-pill);padding:8px 15px;font-size:.82rem;}
@@ -744,7 +744,7 @@
   .topbar-inner{flex-wrap:wrap;padding:12px 16px;gap:10px;}
   .topbar-right-controls{margin-left:auto;}
   .searchbox{order:3;max-width:none;flex-basis:100%;}
-  .topbar-actions{order:4;width:100%;min-width:0;margin-left:0;overflow-x:auto;}
+  .topbar-actions{order:4;width:100%;min-width:0;margin-left:0;overflow:visible;flex-wrap:wrap;}
   .topbar-actions>*{flex-shrink:0;}
   .pm-catstrip{top:0;position:relative;}
 }

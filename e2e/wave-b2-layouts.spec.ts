@@ -229,6 +229,16 @@ for (const width of [412, 768, 1280, 1440]) {
     const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(homeOverflow).toBeLessThanOrEqual(1);
 
+    if (width >= 1280) {
+      const moreSummary = page.locator('.topbar-more summary');
+      await expect(moreSummary).toBeVisible();
+      await moreSummary.click();
+      const mindsLink = page.locator('.topbar-more-menu').getByRole('link', { name: '2,000 Minds' });
+      await expect(mindsLink).toBeVisible();
+      await mindsLink.click({ trial: true });
+      await moreSummary.click();
+    }
+
     if (width === 412) {
       const bottomNav = page.getByRole('navigation', { name: 'Mobile primary navigation' });
       await expect(bottomNav).toBeVisible();
