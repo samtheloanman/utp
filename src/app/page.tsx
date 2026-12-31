@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { Suspense, useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { TopBar, BallotCard, Ballot } from '@/components/ui/Shared';
 import { Icon } from '@/components/ui/icons';
 import { HeroVideoReelSlider } from '@/components/ui/HeroVideoReelSlider';
@@ -48,7 +49,33 @@ function matchesChip(ballot: Ballot, chip: string): boolean {
   return ballot.category === chip;
 }
 
+function UrlQuerySync({ onSync }: { onSync: (q: string) => void }) {
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams?.get('q');
+  const hadUrlQueryRef = useRef(false);
+
+  useEffect(() => {
+    const effective =
+      typeof urlQuery === 'string'
+        ? urlQuery
+        : typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('q')
+          : null;
+
+    if (effective !== null) {
+      hadUrlQueryRef.current = true;
+      onSync(effective);
+    } else if (hadUrlQueryRef.current) {
+      hadUrlQueryRef.current = false;
+      onSync('');
+    }
+  }, [urlQuery, onSync]);
+
+  return null;
+}
+
 export default function FeedView() {
+  const router = useRouter();
   const [ballots, setBallots] = useState<Ballot[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -57,6 +84,11 @@ export default function FeedView() {
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [visibleCount, setVisibleCount] = useState(INITIAL_BALLOT_CAP);
+
+  const syncUrlQuery = useCallback((nextQ: string) => {
+    setQuery(nextQ);
+    setVisibleCount(INITIAL_BALLOT_CAP);
+  }, []);
 
   useEffect(() => {
     try {
@@ -164,6 +196,9 @@ export default function FeedView() {
     setCat('All');
     setSavedOnly(false);
     setVisibleCount(INITIAL_BALLOT_CAP);
+    if (typeof window !== 'undefined' && window.location.search.includes('q=')) {
+      router.push('/');
+    }
   };
 
   const totalVoices = useMemo(
@@ -173,6 +208,9 @@ export default function FeedView() {
 
   return (
     <div className="app">
+      <Suspense fallback={null}>
+        <UrlQuerySync onSync={syncUrlQuery} />
+      </Suspense>
       <TopBar
         query={query}
         onQuery={(v) => {

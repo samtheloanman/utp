@@ -116,6 +116,15 @@ describe('home feed with priority ballots', () => {
     fireEvent.click(screen.getByRole('button', { name: 'USA' }));
     expect(document.querySelectorAll('.pm-market-card')).toHaveLength(3);
   });
+
+  it('applies ?q= URL search parameter pushed from global site search', async () => {
+    window.history.pushState({}, '', '/?q=Another%20test');
+    render(<FeedView />);
+    await screen.findByRole('heading', { name: 'Test Ballot 2' });
+    expect(document.querySelectorAll('.pm-market-card')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { name: 'Test Ballot 1' })).toBeNull();
+    window.history.pushState({}, '', '/');
+  });
 });
 describe('voting on a priority ballot', () => {
   afterEach(cleanup);

@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { StoryDto } from '@/lib/stories/types';
-import { StoryDetailClient } from '@/components/news/StoryDetailClient';
+import { StoryDetailClient, extractYouTubeEmbed } from '@/components/news/StoryDetailClient';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -201,5 +201,17 @@ describe('StoryDetailClient — Ground News 3-column coverage shell', () => {
     // Compare Sides explains single-perspective state cleanly
     fireEvent.click(screen.getByRole('button', { name: /Compare Sides/i }));
     expect(screen.getByText(/Only 1 perspective \(Left\) has reported on this event so far/i)).toBeTruthy();
+  });
+
+  it('validates exact YouTube hostnames and rejects substring spoof domains', () => {
+    expect(extractYouTubeEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1',
+    );
+    expect(extractYouTubeEmbed('https://youtu.be/dQw4w9WgXcQ')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1',
+    );
+    expect(extractYouTubeEmbed('https://evil-youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
+    expect(extractYouTubeEmbed('https://youtube.com.attacker.org/watch?v=dQw4w9WgXcQ')).toBeNull();
+    expect(extractYouTubeEmbed('javascript:youtube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
   });
 });

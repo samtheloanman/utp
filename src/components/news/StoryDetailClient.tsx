@@ -15,16 +15,30 @@ import { GroundCoverageRail, GroundLeftRail, GroundLensExcerpts } from './Ground
 
 const SAVED_STORIES_KEY = 'utp:savedStories';
 
-function extractYouTubeEmbed(rawUrl: string): string | null {
+const YOUTUBE_WATCH_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'youtube-nocookie.com',
+  'www.youtube-nocookie.com',
+]);
+
+export function extractYouTubeEmbed(rawUrl: string): string | null {
   try {
     const u = new URL(rawUrl);
-    if (u.hostname.includes('youtube.com')) {
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    const host = u.hostname.toLowerCase();
+    if (YOUTUBE_WATCH_HOSTS.has(host)) {
       const v = u.searchParams.get('v');
       if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) {
         return `https://www.youtube-nocookie.com/embed/${v}?rel=0&modestbranding=1`;
       }
+      const embedMatch = u.pathname.match(/^\/embed\/([A-Za-z0-9_-]{11})(?:\/|$)/);
+      if (embedMatch) {
+        return `https://www.youtube-nocookie.com/embed/${embedMatch[1]}?rel=0&modestbranding=1`;
+      }
     }
-    if (u.hostname === 'youtu.be') {
+    if (host === 'youtu.be') {
       const v = u.pathname.replace(/^\//, '');
       if (/^[A-Za-z0-9_-]{11}$/.test(v)) {
         return `https://www.youtube-nocookie.com/embed/${v}?rel=0&modestbranding=1`;

@@ -38,6 +38,8 @@ export function Comments({ proposalId, storyId }: CommentsProps) {
 
   const [openReplies, setOpenReplies] = useState<Record<string, boolean>>({});
   const [repliesByParent, setRepliesByParent] = useState<Record<string, CommentDto[]>>({});
+  const [replyCursorByParent, setReplyCursorByParent] = useState<Record<string, string | null>>({});
+  const [loadingMoreReplies, setLoadingMoreReplies] = useState<Record<string, boolean>>({});
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
@@ -104,6 +106,7 @@ export function Comments({ proposalId, storyId }: CommentsProps) {
         if (res.ok) {
           const data = (await res.json()) as CommentPage;
           setRepliesByParent((prev) => ({ ...prev, [parentId]: data.comments ?? [] }));
+          setReplyCursorByParent((prev) => ({ ...prev, [parentId]: data.nextCursor ?? null }));
         }
       } catch {
         // Keep previously loaded replies if network fails
@@ -111,6 +114,33 @@ export function Comments({ proposalId, storyId }: CommentsProps) {
     },
     [buildThreadQuery],
   );
+
+  const loadMoreReplies = async (parentId: string) => {
+    const cursor = replyCursorByParent[parentId];
+    if (!cursor || loadingMoreReplies[parentId]) return;
+    setLoadingMoreReplies((prev) => ({ ...prev, [parentId]: true }));
+    try {
+      const res = await fetch(
+        `/api/issue/comments?${buildThreadQuery({ parentId, cursor, limit: String(PAGE_LIMIT) })}`,
+      );
+      if (res.ok) {
+        const data = (await res.json()) as CommentPage;
+        setRepliesByParent((prev) => {
+          const existing = prev[parentId] ?? [];
+          const seen = new Set(existing.map((r) => r.id));
+          return {
+            ...prev,
+            [parentId]: [...existing, ...(data.comments ?? []).filter((r) => !seen.has(r.id))],
+          };
+        });
+        setReplyCursorByParent((prev) => ({ ...prev, [parentId]: data.nextCursor ?? null }));
+      }
+    } catch {
+      setNote({ ok: false, text: 'Could not load more replies. Try again.' });
+    } finally {
+      setLoadingMoreReplies((prev) => ({ ...prev, [parentId]: false }));
+    }
+  };
 
   const toggleReplies = (parentId: string) => {
     const nextOpen = !openReplies[parentId];
@@ -296,24 +326,38 @@ export function Comments({ proposalId, storyId }: CommentsProps) {
               )}
 
               {isRepliesOpen && loadedReplies.length > 0 && (
-                <ul className="comment-replies">
-                  {loadedReplies.map((rep) => (
-                    <li key={rep.id} className="comment comment-reply-item">
-                      <div className="comment-meta">
-                        <b>{rep.author_name}</b>
-                        <time dateTime={rep.created_at}>{new Date(rep.created_at).toLocaleString()}</time>
-                        {reported[rep.id] ? (
-                          <span className="comment-reported">Reported</span>
-                        ) : (
-                          <button type="button" className="comment-report" onClick={() => report(rep.id)}>
-                            Report
-                          </button>
-                        )}
-                      </div>
-                      <p className="comment-body">{rep.body}</p>
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  <ul className="comment-replies">
+                    {loadedReplies.map((rep) => (
+                      <li key={rep.id} className="comment comment-reply-item">
+                        <div className="comment-meta">
+                          <b>{rep.author_name}</b>
+                          <time dateTime={rep.created_at}>{new Date(rep.created_at).toLocaleString()}</time>
+                          {reported[rep.id] ? (
+                            <span className="comment-reported">Reported</span>
+                          ) : (
+                            <button type="button" className="comment-report" onClick={() => report(rep.id)}>
+                              Report
+                            </button>
+                          )}
+                        </div>
+                        <p className="comment-body">{rep.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                  {replyCursorByParent[c.id] && (
+                    <div style={{ marginTop: 8 }}>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={Boolean(loadingMoreReplies[c.id])}
+                        onClick={() => void loadMoreReplies(c.id)}
+                      >
+                        {loadingMoreReplies[c.id] ? 'Loading replies…' : 'Load more replies'}
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </li>
           );

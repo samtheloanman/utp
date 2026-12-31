@@ -59,7 +59,7 @@ describe('Comments', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('too often');
   });
 
-  it('supports storyId threads, 1-level plain-text replies, and cursor paging past 200 comments', async () => {
+  it('supports storyId threads, 1-level plain-text replies with cursor paging, and cursor paging past 200 comments', async () => {
     const storyId = '22222222-2222-4222-8222-222222222222';
     const page1 = Array.from({ length: 200 }, (_, i) => ({
       id: `sc-${i + 1}`,
@@ -67,7 +67,7 @@ describe('Comments', () => {
       body: i === 0 ? 'Lead story comment #1' : `Story comment #${i + 1}`,
       created_at: '2026-12-28T10:00:00Z',
       author_name: `Reader ${i + 1}`,
-      reply_count: i === 0 ? 1 : 0,
+      reply_count: i === 0 ? 2 : 0,
     }));
     const page2 = Array.from({ length: 35 }, (_, i) => ({
       id: `sc-${201 + i}`,
@@ -77,7 +77,7 @@ describe('Comments', () => {
       author_name: `Reader ${201 + i}`,
       reply_count: 0,
     }));
-    const replies = [
+    const repliesPage1 = [
       {
         id: 'rep-1',
         parent_id: 'sc-1',
@@ -87,14 +87,28 @@ describe('Comments', () => {
         reply_count: 0,
       },
     ];
+    const repliesPage2 = [
+      {
+        id: 'rep-2',
+        parent_id: 'sc-1',
+        body: 'Second page nested reply #51',
+        created_at: '2026-12-28T10:06:00Z',
+        author_name: 'Responder Two',
+        reply_count: 0,
+      },
+    ];
 
     const cursorToken = '2026-12-28T10:00:00Z|00000000-0000-4000-8000-000000000200';
+    const replyCursorToken = '2026-12-28T10:05:00Z|00000000-0000-4000-8000-000000000050';
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {
-        return { ok: true, status: 201, json: async () => ({ id: 'rep-2' }) };
+        return { ok: true, status: 201, json: async () => ({ id: 'rep-3' }) };
+      }
+      if (url.includes('parentId=sc-1') && url.includes('cursor=')) {
+        return { ok: true, status: 200, json: async () => ({ comments: repliesPage2, nextCursor: null }) };
       }
       if (url.includes('parentId=sc-1')) {
-        return { ok: true, status: 200, json: async () => ({ comments: replies, nextCursor: null }) };
+        return { ok: true, status: 200, json: async () => ({ comments: repliesPage1, nextCursor: replyCursorToken }) };
       }
       if (url.includes('cursor=')) {
         return { ok: true, status: 200, json: async () => ({ comments: page2, nextCursor: null }) };
@@ -103,25 +117,30 @@ describe('Comments', () => {
     });
     global.fetch = fetchMock as unknown as typeof fetch;
 
-    render(<Comments storyId={storyId} />);
+    const { container } = render(<Comments storyId={storyId} />);
     await screen.findByText('Lead story comment #1');
-    expect(document.querySelectorAll('ul.comment-list > li.comment')).toHaveLength(200);
+    expect(container.querySelectorAll('ul.comment-list > li.comment')).toHaveLength(200);
 
-    // Load page 2 past 200 comments (235 total)
-    fireEvent.click(screen.getByRole('button', { name: 'Load more comments' }));
+    // Avoid O(N) ARIA accessible-name scans across 400+ comment buttons in jsdom
+    fireEvent.click(screen.getByText('Load more comments'));
     await screen.findByText('Story comment #235');
-    expect(document.querySelectorAll('ul.comment-list > li.comment')).toHaveLength(235);
-    expect(screen.queryByRole('button', { name: 'Load more comments' })).toBeNull();
+    expect(container.querySelectorAll('ul.comment-list > li.comment')).toHaveLength(235);
+    expect(screen.queryByText('Load more comments')).toBeNull();
 
-    // Expand 1-level replies and verify plain-text escaping
-    fireEvent.click(screen.getByRole('button', { name: 'View 1 reply' }));
+    // Expand 1-level replies, verify plain-text escaping, and paginate past first reply page
+    fireEvent.click(screen.getByText('View 2 replies'));
     expect(await screen.findByText('<script>alert(9)</script> Nested reply body')).toBeTruthy();
-    expect(document.querySelector('.comment script')).toBeNull();
+    expect(container.querySelector('.comment script')).toBeNull();
+
+    fireEvent.click(screen.getByText('Load more replies'));
+    expect(await screen.findByText('Second page nested reply #51')).toBeTruthy();
+    expect(screen.queryByText('Load more replies')).toBeNull();
 
     // Post a 1-level reply on sc-1
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reply' })[0]);
+    const firstReplyTrigger = container.querySelector('ul.comment-list > li.comment button.comment-reply-trigger')!;
+    fireEvent.click(firstReplyTrigger);
     fireEvent.change(screen.getByLabelText('Reply to Reader 1'), { target: { value: '  Direct cited reply  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
+    fireEvent.click(screen.getByText('Post reply'));
 
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(true),

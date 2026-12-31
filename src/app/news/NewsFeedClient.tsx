@@ -177,16 +177,10 @@ export function NewsFeedClient({
 
   const normalizedCards = useMemo<MagazineCardItem[]>(() => {
     if (usingStoredStories) {
-      const seenEvents = new Set<string>();
-      const out: MagazineCardItem[] = [];
-      for (const st of stories) {
-        if (st.eventId) {
-          if (seenEvents.has(st.eventId)) continue;
-          seenEvents.add(st.eventId);
-        }
+      return stories.map((st) => {
         const src = sourceMap.get(st.sourceId);
         const safeImg = st.thumbnailUrl ? safeHref(st.thumbnailUrl) : null;
-        out.push({
+        return {
           id: st.id,
           storyUuid: st.id,
           eventId: st.eventId,
@@ -206,9 +200,8 @@ export function NewsFeedClient({
           isBlindspot: st.isBlindspot,
           commentCount: st.commentCount,
           publishedAt: st.publishedAt,
-        });
-      }
-      return out;
+        };
+      });
     }
 
     return items.map((item) => {
@@ -245,17 +238,41 @@ export function NewsFeedClient({
     });
   }, [normalizedCards, includePublicBroadcasters]);
 
+  const allPerspectivesCount = useMemo(() => {
+    const seenEvents = new Set<string>();
+    let count = 0;
+    for (const c of scopedCards) {
+      if (c.eventId) {
+        if (seenEvents.has(c.eventId)) continue;
+        seenEvents.add(c.eventId);
+      }
+      count += 1;
+    }
+    return count;
+  }, [scopedCards]);
+
   const lensCounts = useMemo(() => {
     const counts: Partial<Record<EditorialLens, number>> = {};
+    const seenPerLens = new Map<EditorialLens, Set<string>>();
     for (const c of scopedCards) {
-      if (c.lens) counts[c.lens] = (counts[c.lens] ?? 0) + 1;
+      if (!c.lens) continue;
+      if (c.eventId) {
+        let seen = seenPerLens.get(c.lens);
+        if (!seen) {
+          seen = new Set<string>();
+          seenPerLens.set(c.lens, seen);
+        }
+        if (seen.has(c.eventId)) continue;
+        seen.add(c.eventId);
+      }
+      counts[c.lens] = (counts[c.lens] ?? 0) + 1;
     }
     return counts;
   }, [scopedCards]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return scopedCards.filter((c) => {
+    const matching = scopedCards.filter((c) => {
       if (view === 'blindspot' && !c.isBlindspot) return false;
       if (view === 'saved' && !savedIds.includes(c.id)) return false;
       if (tier !== 'all' && c.tier !== tier) return false;
@@ -277,6 +294,17 @@ export function NewsFeedClient({
         c.excerpt.toLowerCase().includes(q)
       );
     });
+
+    const seenEvents = new Set<string>();
+    const deduped: MagazineCardItem[] = [];
+    for (const c of matching) {
+      if (c.eventId) {
+        if (seenEvents.has(c.eventId)) continue;
+        seenEvents.add(c.eventId);
+      }
+      deduped.push(c);
+    }
+    return deduped;
   }, [scopedCards, view, savedIds, tier, selectedLens, selectedTopicSlug, selectedRegion, query]);
 
   const visibleCards = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
@@ -410,7 +438,7 @@ export function NewsFeedClient({
               }}
             >
               <span>All Perspectives</span>
-              <span className="an-side-count mono">{scopedCards.length}</span>
+              <span className="an-side-count mono">{allPerspectivesCount}</span>
             </button>
             {(Object.keys(EDITORIAL_LENS_LABELS) as EditorialLens[]).map((lens) => (
               <button
@@ -708,30 +736,30 @@ export function NewsFeedClient({
                     ))}
                   </div>
                 )}
-
-                {(nextCursor || visibleCount < filtered.length) && (
-                  <div className="pm-load-more-row">
-                    {nextCursor ? (
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        disabled={loadingMore}
-                        onClick={() => void loadMoreStoredStories()}
-                      >
-                        {loadingMore ? 'Loading stories…' : 'Load next 20 stories'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-ghost"
-                        onClick={() => setVisibleCount((c) => c + STORIES_PER_PAGE)}
-                      >
-                        Load more stories ({filtered.length - visibleCount} remaining)
-                      </button>
-                    )}
-                  </div>
-                )}
               </>
+            )}
+
+            {(nextCursor || visibleCount < filtered.length) && (
+              <div className="pm-load-more-row">
+                {nextCursor ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={loadingMore}
+                    onClick={() => void loadMoreStoredStories()}
+                  >
+                    {loadingMore ? 'Loading stories…' : 'Load next 20 stories'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setVisibleCount((c) => c + STORIES_PER_PAGE)}
+                  >
+                    Load more stories ({filtered.length - visibleCount} remaining)
+                  </button>
+                )}
+              </div>
             )}
           </section>
         </main>
