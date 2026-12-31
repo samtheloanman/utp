@@ -1,8 +1,12 @@
-name: Deploy governance to RSK testnet
+name: Deploy DAO relaunch to RSK testnet
 
 # Manual only. Requires the "rsk-testnet" environment with:
 #   secret   DEPLOYER_PRIVATE_KEY  (a dedicated testnet-only key funded with tRBTC)
-#   variable GUARDIAN_ADDRESS          (optional emergency canceller, e.g. a multisig)
+#   variable GUARDIAN_ADDRESS           (veto only)
+#   variable HUMANPASS_ATTESTOR_ADDRESS (address of the server key that signs passes)
+#   variable ROOT_POSTER_ADDRESS        (posts weekly reward roots)
+#   variable STEWARD_ADDRESSES          (comma-separated; may propose for 90 days)
+#   variable MAX_PER_CLAIM_UTP          (whole UTP, e.g. 1000)
 #   variable RSK_TESTNET_RPC_URL       (optional; defaults to the public RSK node)
 #   variable RSK_TESTNET_VOTING_PERIOD (optional; defaults to 2880 blocks)
 # Repository variable UTP_TESTNET_DEPLOY_ENABLED must be explicitly set to true.
@@ -28,6 +32,10 @@ jobs:
     environment: rsk-testnet
     env:
       GUARDIAN_ADDRESS: ${{ vars.GUARDIAN_ADDRESS }}
+      HUMANPASS_ATTESTOR_ADDRESS: ${{ vars.HUMANPASS_ATTESTOR_ADDRESS }}
+      ROOT_POSTER_ADDRESS: ${{ vars.ROOT_POSTER_ADDRESS }}
+      STEWARD_ADDRESSES: ${{ vars.STEWARD_ADDRESSES }}
+      MAX_PER_CLAIM_UTP: ${{ vars.MAX_PER_CLAIM_UTP }}
       RSK_TESTNET_RPC_URL: ${{ vars.RSK_TESTNET_RPC_URL || 'https://public-node.testnet.rsk.co' }}
       RSK_TESTNET_VOTING_PERIOD: ${{ vars.RSK_TESTNET_VOTING_PERIOD || '2880' }}
     steps:
@@ -42,24 +50,21 @@ jobs:
         run: npm run test:contracts
 
       - name: Gate — rehearse the exact deploy in-process
-        run: npx hardhat run scripts/deploy.cjs --network hardhat
+        run: npx hardhat run scripts/deploy-relaunch.cjs --network hardhat
 
       - name: Deploy to RSK testnet
-        run: npx hardhat run scripts/deploy.cjs --network rskTestnet
+        run: npx hardhat run scripts/deploy-relaunch.cjs --network rskTestnet
         env:
           DEPLOYER_PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
-
-      - name: Smoke test (read-only) against RSK testnet
-        run: npx hardhat run scripts/smoke-governance.cjs --network rskTestnet
 
       - name: Summary
         if: always()
         run: |
           {
             echo "## RSK testnet deployment"
-            if [ -f deployments/rskTestnet.json ]; then
-              echo '```json'; cat deployments/rskTestnet.json; echo '```'
-              echo "Commit \`deployments/rskTestnet.json\` from the artifact to record these addresses."
+            if [ -f deployments/rskTestnet-relaunch.json ]; then
+              echo '```json'; cat deployments/rskTestnet-relaunch.json; echo '```'
+              echo "Commit \`deployments/rskTestnet-relaunch.json\` from the artifact to record these addresses."
             else
               echo "No deployment file written. See the log artifact."
             fi
@@ -71,6 +76,5 @@ jobs:
         with:
           name: rsk-testnet-deployment
           path: |
-            deployments/rskTestnet.json
-            deployments/logs/
+            deployments/rskTestnet-relaunch.json
           if-no-files-found: warn

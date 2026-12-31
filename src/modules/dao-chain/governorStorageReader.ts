@@ -145,6 +145,7 @@ export class GovernorStorageRpcReader implements DaoReader {
       governorAddress,
       timelockAddress,
       tokenAddress,
+      humanPassAddress,
       appConfigAddress,
     } = this.config;
 
@@ -159,6 +160,7 @@ export class GovernorStorageRpcReader implements DaoReader {
         governorAddress: null,
         timelockAddress,
         tokenAddress,
+        humanPassAddress,
         appConfigAddress,
         latestBlock: null,
         confirmedBlock: null,
@@ -304,6 +306,7 @@ export class GovernorStorageRpcReader implements DaoReader {
         governorAddress,
         timelockAddress,
         tokenAddress,
+        humanPassAddress,
         appConfigAddress,
         latestBlock,
         confirmedBlock,
@@ -324,6 +327,7 @@ export class GovernorStorageRpcReader implements DaoReader {
         governorAddress,
         timelockAddress,
         tokenAddress,
+        humanPassAddress,
         appConfigAddress,
         latestBlock: null,
         confirmedBlock: null,

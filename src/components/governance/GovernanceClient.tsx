@@ -116,25 +116,31 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
   );
 
   const tokenAddress = overview.tokenAddress as Address | null;
+  const humanPassAddress = overview.humanPassAddress as Address | null;
+  const isPersonVoting = Boolean(humanPassAddress);
+  const votesAddress = humanPassAddress ?? tokenAddress;
+  // A HumanPass counts as exactly 1 vote; token votes carry 18 decimals.
+  const formatVotes = (raw: string) => (isPersonVoting ? raw : formatTokenAmount(raw));
+  const voteUnit = isPersonVoting ? 'vote(s)' : 'UTP';
   const governorAddress = overview.governorAddress as Address | null;
   const appConfigAddress = overview.appConfigAddress as Address | null;
 
   const { data: rawBalance } = useReadContract({
-    address: tokenAddress ?? undefined,
+    address: votesAddress ?? undefined,
     abi: UTP_TOKEN_VOTES_ABI,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
     chainId: overview.chainId,
-    query: { enabled: Boolean(isConnected && address && tokenAddress) },
+    query: { enabled: Boolean(isConnected && address && votesAddress) },
   });
 
   const { data: rawVotes } = useReadContract({
-    address: tokenAddress ?? undefined,
+    address: votesAddress ?? undefined,
     abi: UTP_TOKEN_VOTES_ABI,
     functionName: 'getVotes',
     args: address ? [address] : undefined,
     chainId: overview.chainId,
-    query: { enabled: Boolean(isConnected && address && tokenAddress) },
+    query: { enabled: Boolean(isConnected && address && votesAddress) },
   });
 
   const ZERO_BI = BigInt(0);
@@ -364,7 +370,9 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
             }}
           >
             <Vote size={13} />
-            Binding On-Chain Token Governance · Test Tokens Only
+            {isPersonVoting
+              ? 'Binding On-Chain Governance · One Person, One Vote · Testnet'
+              : 'Binding On-Chain Token Governance · Test Tokens Only'}
           </div>
           <h1 style={{ fontSize: '2.1rem', margin: '0 0 8px', color: 'var(--ink)' }}>
             UTP Protocol Governance
@@ -527,11 +535,17 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
               className="mono"
               style={{ fontSize: '1.85rem', fontWeight: 700, marginTop: '8px' }}
             >
-              400,000 UTP
+              {isPersonVoting ? '3 people' : '400,000 UTP'}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '4px' }}>
-              <span className="mono">4%</span> of <span className="mono">10M</span> test tokens ·
-              2-voter threshold
+              {isPersonVoting ? (
+                'Or 10% of HumanPass holders, whichever is greater'
+              ) : (
+                <>
+                  <span className="mono">4%</span> of <span className="mono">10M</span> test
+                  tokens · 2-voter threshold
+                </>
+              )}
             </div>
           </div>
 
@@ -556,12 +570,14 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
               style={{ fontSize: '1.85rem', fontWeight: 700, marginTop: '8px' }}
             >
               {isConnected
-                ? `${formatTokenAmount(walletVotesBig.toString())} UTP`
+                ? `${formatVotes(walletVotesBig.toString())} ${voteUnit}`
                 : 'Not Connected'}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '4px' }}>
               {isConnected ? (
-                needsDelegation ? (
+                isPersonVoting ? (
+                  walletVotesBig > ZERO_BI ? 'HumanPass active' : 'No HumanPass yet · enrol to vote'
+                ) : needsDelegation ? (
                   <span style={{ color: 'var(--against)', fontWeight: 600 }}>
                     Balance {formatTokenAmount(walletBalanceBig.toString())} UTP · Delegate first
                   </span>
@@ -575,7 +591,9 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
                   </span>
                 )
               ) : (
-                'Connect wallet to delegate, propose, or vote'
+                isPersonVoting
+                  ? 'Connect wallet to propose or vote'
+                  : 'Connect wallet to delegate, propose, or vote'
               )}
             </div>
           </div>
@@ -637,7 +655,9 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
                 <p style={{ maxWidth: '52ch', fontSize: '0.88rem' }}>
                   {overview.status === 'unconfigured'
                     ? 'No synthetic or placeholder proposals are shown. Set NEXT_PUBLIC_GOVERNOR_ADDRESS and NEXT_PUBLIC_APP_CONFIG_ADDRESS after deploying to Rootstock Testnet (Chain 31) or UTP Alpha-Net.'
-                    : 'Submit an AppConfig proposal below after delegating UTP test token voting weight.'}
+                    : isPersonVoting
+                      ? 'Stewards and members with enough earned UTP can submit an AppConfig proposal below.'
+                      : 'Submit an AppConfig proposal below after delegating UTP test token voting weight.'}
                 </p>
               </div>
             ) : (
@@ -751,15 +771,15 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
                           <td style={{ padding: '14px' }}>
                             <div className="mono" style={{ fontSize: '0.82rem' }}>
                               <span style={{ color: 'var(--for)', fontWeight: 700 }}>
-                                {formatTokenAmount(proposal.forVotesWei)}
+                                {formatVotes(proposal.forVotesWei)}
                               </span>{' '}
                               /{' '}
                               <span
                                 style={{ color: 'var(--against)', fontWeight: 700 }}
                               >
-                                {formatTokenAmount(proposal.againstVotesWei)}
+                                {formatVotes(proposal.againstVotesWei)}
                               </span>{' '}
-                              UTP
+                              {voteUnit}
                             </div>
                           </td>
                           <td style={{ padding: '14px 18px', textAlign: 'right' }}>
@@ -1002,15 +1022,15 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
                     }}
                   >
                     <span style={{ color: 'var(--for)' }}>
-                      For: {formatTokenAmount(selectedProposal.forVotesWei)} UTP
+                      For: {formatVotes(selectedProposal.forVotesWei)} {voteUnit}
                     </span>
                     <span style={{ color: 'var(--against)' }}>
-                      Against: {formatTokenAmount(selectedProposal.againstVotesWei)}{' '}
-                      UTP
+                      Against: {formatVotes(selectedProposal.againstVotesWei)}{' '}
+                      {voteUnit}
                     </span>
                     <span style={{ color: 'var(--muted)' }}>
-                      Abstain: {formatTokenAmount(selectedProposal.abstainVotesWei)}{' '}
-                      UTP
+                      Abstain: {formatVotes(selectedProposal.abstainVotesWei)}{' '}
+                      {voteUnit}
                     </span>
                   </div>
                   {selectedProposal.state === 'Active' && (
@@ -1063,22 +1083,37 @@ export function GovernanceClient({ overview }: GovernanceClientProps) {
           }}
         >
           <div className="panel panel-pad">
-            <h2 className="panel-title">1. Activate Voting Power (Delegate)</h2>
-            <p className="panel-sub">
-              OpenZeppelin <span className="mono">ERC20Votes</span> snapshots voting
-              weight at proposal creation. Holders must call{' '}
-              <span className="mono">delegate()</span> before a proposal is submitted.
-            </p>
-            <button
-              type="button"
-              data-testid="delegate-button"
-              className="btn btn-primary"
-              disabled={!canSubmitWrites || !tokenAddress}
-              onClick={handleDelegateSelf}
-            >
-              <Coins size={16} />
-              Delegate Voting Power to Self
-            </button>
+            {isPersonVoting ? (
+              <>
+                <h2 className="panel-title">1. Get Your HumanPass</h2>
+                <p className="panel-sub">
+                  Each approved person holds one pass, worth one vote. It cannot be transferred
+                  or delegated. Mint it before a proposal is submitted to vote on that proposal.
+                </p>
+                <Link href="/enrol" className="btn btn-primary">
+                  Enrol for HumanPass
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2 className="panel-title">1. Activate Voting Power (Delegate)</h2>
+                <p className="panel-sub">
+                  OpenZeppelin <span className="mono">ERC20Votes</span> snapshots voting
+                  weight at proposal creation. Holders must call{' '}
+                  <span className="mono">delegate()</span> before a proposal is submitted.
+                </p>
+                <button
+                  type="button"
+                  data-testid="delegate-button"
+                  className="btn btn-primary"
+                  disabled={!canSubmitWrites || !tokenAddress}
+                  onClick={handleDelegateSelf}
+                >
+                  <Coins size={16} />
+                  Delegate Voting Power to Self
+                </button>
+              </>
+            )}
           </div>
 
           <form className="panel panel-pad" onSubmit={handleCreateProposal}>
