@@ -64,6 +64,11 @@ describe('assignEvents', () => {
     expect(eventOf(assignEvents([story('old', 80, 'old'), story('new', 60)], now))).toEqual({ new: 'old' });
   });
 
+  it('starts a new event when reusing the id would stretch it past 72 hours', () => {
+    const rows = assignEvents([story('a', 100, 'a', 'Zurich museum reopens'), story('b', 60, 'a'), story('c', 2)], now);
+    expect(eventOf(rows)).toEqual({ b: 'b', c: 'b' });
+  });
+
   it('does not group stories more than 72 hours apart', () => {
     expect(eventOf(assignEvents([story('old', 100), story('new', 2)], now))).toEqual({ new: null });
   });

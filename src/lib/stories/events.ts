@@ -10,7 +10,7 @@ export interface EventInput {
 const MAX_SPAN_HOURS = 72;
 const MAX_SPAN_MS = MAX_SPAN_HOURS * 3_600_000;
 /** How far back assignEvents needs to see. */
-export const LOOKBACK_HOURS = 2 * MAX_SPAN_HOURS;
+export const LOOKBACK_HOURS = 3 * MAX_SPAN_HOURS;
 /** Chosen on live headlines; the saved sample in events.test.ts guards it. */
 const MIN_SIMILARITY = 0.25;
 const MIN_SHARED_WORDS = 3;
@@ -148,6 +148,10 @@ function similarity(a: Doc, b: Doc): number {
   return sharesName && shared >= MIN_SHARED_WORDS ? score : 0;
 }
 
+function fitsOneEvent(times: number[]): boolean {
+  return Math.max(...times) - Math.min(...times) <= MAX_SPAN_MS;
+}
+
 /**
  * Returns groups of stories, most similar pairs joined first. Two groups join only
  * when their stories are alike on average, so one loose link cannot chain unrelated events.
@@ -168,8 +172,7 @@ export function groupEvents<T extends EventInput>(stories: readonly T[]): T[][] 
     const [a, b] = [groups[i], groups[j]];
     if (a === b) continue;
     const merged = [...a, ...b];
-    const times = merged.map((k) => docs[k].at);
-    if (Math.max(...times) - Math.min(...times) > MAX_SPAN_MS) continue;
+    if (!fitsOneEvent(merged.map((k) => docs[k].at))) continue;
     const total = a.reduce((sum, x) => sum + b.reduce((s, y) => s + similarity(docs[x], docs[y]), 0), 0);
     if (total / (a.length * b.length) < MIN_SIMILARITY) continue;
     for (const k of merged) groups[k] = merged;
@@ -182,23 +185,28 @@ export interface StoredStory extends EventInput {
 }
 
 /**
- * Decides the event of every story from the last 72 hours. Pass stories from twice
- * that long, because a recent story may belong with one up to 72 hours older. Older
- * stories keep the event they have, and a group keeps its id as it grows.
+ * Decides the event of every story from the last 72 hours. Older stories keep the event
+ * they have, and a group keeps its id as it grows while the whole event fits in 72 hours.
+ * Pass stories from LOOKBACK_HOURS: a recent story may belong with one 72 hours older,
+ * whose event may hold another 72 hours older still.
  */
 export function assignEvents(stories: readonly StoredStory[], now: number): Array<{ id: string; event_id: string | null }> {
   const taken = new Set<string>();
+  const isRecent = (s: EventInput) => now - Date.parse(s.publishedAt) <= MAX_SPAN_MS;
+  const settledTimes = new Map<string, number[]>();
+  for (const s of stories) {
+    if (s.eventId && !isRecent(s)) settledTimes.set(s.eventId, [...(settledTimes.get(s.eventId) ?? []), Date.parse(s.publishedAt)]);
+  }
   const byAge = (a: EventInput, b: EventInput) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt);
   return groupEvents(stories).flatMap((group) => {
     const ordered = [...group].sort(byAge);
     let eventId: string | null = null;
     if (group.length > 1) {
       const candidates = [...ordered.flatMap((s) => s.eventId ?? []), ...ordered.map((s) => s.id)];
-      eventId = candidates.find((id) => !taken.has(id)) ?? null;
+      const times = group.map((s) => Date.parse(s.publishedAt));
+      eventId = candidates.find((id) => !taken.has(id) && fitsOneEvent([...times, ...(settledTimes.get(id) ?? [])])) ?? null;
       if (eventId) taken.add(eventId);
     }
-    return ordered
-      .filter((s) => now - Date.parse(s.publishedAt) <= MAX_SPAN_MS)
-      .map((s) => ({ id: s.id, event_id: eventId }));
+    return ordered.filter(isRecent).map((s) => ({ id: s.id, event_id: eventId }));
   });
 }
