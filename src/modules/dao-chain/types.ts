@@ -78,6 +78,7 @@ export interface DaoOverview {
   governorAddress: string | null;
   timelockAddress: string | null;
   tokenAddress: string | null;
+  humanPassAddress: string | null;
   appConfigAddress: string | null;
   latestBlock: number | null;
   confirmedBlock: number | null;
