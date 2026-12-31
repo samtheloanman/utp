@@ -173,7 +173,7 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
         });
       }
     }
-  }, [activeIndex, muted, paused, drawerOpen]);
+  }, [activeIndex, muted, paused, drawerOpen, videoError]);
 
   const activeCaption =
     activeReel.captions.find((c) => currentSec >= c.startSec && currentSec <= c.endSec) ??
@@ -270,7 +270,7 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
                   className="reel-video-el"
                   src={activeReel.videoSrc}
                   poster={activeReel.posterSrc}
-                  autoPlay
+                  autoPlay={!paused && !drawerOpen}
                   muted={muted}
                   playsInline
                   preload="metadata"
