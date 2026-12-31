@@ -11,6 +11,9 @@ import type { Cohort } from '@/lib/pendingVote';
 import { Comments } from '@/components/issue/Comments';
 import { CommunityIssueDetail } from '@/components/issue/CommunityIssueDetail';
 import { ShareButton } from '@/components/share/ShareButton';
+import { IssueAnalysisPanel } from '@/components/issue/IssueAnalysisPanel';
+import { CivicChatPanel } from '@/components/chat/CivicChatPanel';
+import { buildFallbackBallotAnalysis } from '@/lib/civic/issueAnalysis';
 
 const COHORT_LABEL: Record<Cohort, string> = {
   global: 'Global',
@@ -109,6 +112,24 @@ export function BallotDetail({ id }: { id: string }) {
             {ballot.closes_at && (
               <p className="deadline"><Icon name="clock" size={13} stroke={1.9} /> Closes {new Date(ballot.closes_at).toLocaleDateString()}</p>
             )}
+
+            <div style={{ marginTop: 20 }}>
+              <IssueAnalysisPanel
+                issueId={ballot.id}
+                title={ballot.title}
+                description={ballot.description}
+                initialAnalysis={ballot.ai_analysis ?? buildFallbackBallotAnalysis(ballot.title, ballot.description)}
+              />
+            </div>
+
+            <CivicChatPanel
+              context={{
+                issueId: ballot.id,
+                title: ballot.title,
+                summary: ballot.ai_analysis?.summary ?? ballot.description ?? undefined,
+                sources: ballot.ai_analysis?.sources?.map((s) => ({ name: s.name, url: s.url })),
+              }}
+            />
 
             <Comments proposalId={ballot.id} />
           </>

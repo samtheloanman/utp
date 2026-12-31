@@ -9,6 +9,7 @@ import {
   tallyPercent,
 } from '@/lib/civic/storedBills';
 import { VotePanel } from '@/components/issue/VotePanel';
+import { CivicChatPanel } from '@/components/chat/CivicChatPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,7 +86,7 @@ export default async function BillPage({ params }: PageProps) {
         <a
           href={bill.sourceUrl}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="nofollow noopener noreferrer"
           style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}
         >
           Read it at the source
@@ -157,6 +158,15 @@ export default async function BillPage({ params }: PageProps) {
           </ol>
         </section>
       ) : null}
+
+      <CivicChatPanel
+        context={{
+          billId: bill.id,
+          title: bill.title,
+          summary: [bill.place, bill.number, bill.status].filter(Boolean).join(' · '),
+          sources: [{ name: bill.number || 'Official Bill Source', url: bill.sourceUrl }],
+        }}
+      />
 
       <p style={{ marginTop: '1.5rem' }}>
         <Link href={proposeHref} style={{ color: 'var(--primary-deep, #0E7C96)', textDecoration: 'underline' }}>

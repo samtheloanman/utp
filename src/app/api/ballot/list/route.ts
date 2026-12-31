@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
         category,
         created_at,
         closes_at,
+        ai_analysis,
         civic_proposal_options!inner (
           id,
           option_key,
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
       totalsMap.set(row.proposal_id, byCohort);
     }
 
-    const ballots = proposals.map((p: { id: string; title: string; description: string | null; category: string; civic_proposal_options: Array<{ id: string; option_key: string; option_text: string; vote_count: number }>; created_at: string; closes_at: string | null }) => {
+    const ballots = proposals.map((p: { id: string; title: string; description: string | null; category: string; civic_proposal_options: Array<{ id: string; option_key: string; option_text: string; vote_count: number }>; created_at: string; closes_at: string | null; ai_analysis?: unknown }) => {
       const options = (p.civic_proposal_options || []).map((o) => ({
         id: o.id,
         option_key: o.option_key,
@@ -93,6 +94,7 @@ export async function GET(req: NextRequest) {
         cohort_totals: totalsMap.get(p.id) || { global: 0, in_country: 0, displaced_diaspora: 0 },
         created_at: p.created_at,
         closes_at: p.closes_at,
+        ai_analysis: p.ai_analysis ?? null,
       };
     });
 

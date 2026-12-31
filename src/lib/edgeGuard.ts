@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 /** Vercel Firewall rate-limit rule IDs (Project → Firewall → Rate limit, "Rate limiting SDK" rules). */
-export type GuardRule = 'vote' | 'propose' | 'oauth-decision' | 'volunteer';
+export type GuardRule = 'vote' | 'propose' | 'oauth-decision' | 'volunteer' | 'chat';
 
 const LIMIT_TIMEOUT_MS = 800;
 
