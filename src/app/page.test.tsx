@@ -8,7 +8,17 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/link', () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
 vi.mock('@/components/ui/HeroCanvas', () => ({ HeroCanvas: () => null }));
 vi.mock('@/lib/supabaseAuth/client', () => ({ createClient: () => ({ auth: { signInWithOAuth: vi.fn() } }) }));
-vi.mock('gsap', () => ({ default: { context: () => ({ revert: () => {} }), fromTo: vi.fn(), from: vi.fn(), to: vi.fn() } }));
+vi.mock('gsap', () => ({
+  default: {
+    context: (cb?: () => void) => {
+      cb?.();
+      return { revert: () => {} };
+    },
+    fromTo: vi.fn(),
+    from: vi.fn(),
+    to: vi.fn(),
+  },
+}));
 vi.mock('@/lib/supabaseAuth/browser', () => ({
   createBrowserSupabaseClient: () => ({
     auth: {
@@ -55,12 +65,18 @@ beforeEach(() => {
   });
 });
 
+import gsap from 'gsap';
 import FeedView from './page';
 
 describe('home feed with priority ballots', () => {
-  it('renders without crashing', () => {
+  it('renders without crashing and waits for ballots before animating .intro-elem', async () => {
+    const fromToSpy = vi.mocked(gsap.fromTo);
+    fromToSpy.mockClear();
     render(<FeedView />);
     expect(document.body.textContent).toContain('Loading priority topics…');
+    expect(fromToSpy).not.toHaveBeenCalled();
+    await screen.findByText('Test Ballot 1');
+    await waitFor(() => expect(fromToSpy).toHaveBeenCalled());
   });
 
   it('does not present sample content as live or verified', () => {
