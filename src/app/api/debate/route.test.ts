@@ -47,9 +47,14 @@ describe('POST /api/debate security & citation honesty', () => {
     expect(JSON.stringify(json)).not.toContain('Congressional Budget Office');
   });
 
-  it('sanitizePlainText strips HTML tags and angle brackets', () => {
+  it('sanitizePlainText strips HTML tags and angle brackets in linear O(n) time', () => {
     expect(sanitizePlainText('<b>Generated</b> <i>"quote"</i> <script>x</script>')).toBe(
       'Generated "quote" x',
     );
+    expect(sanitizePlainText('unclosed <tag text')).toBe('unclosed');
+    expect(sanitizePlainText('a < b > c')).toBe('a c');
+    const t0 = performance.now();
+    expect(sanitizePlainText('<'.repeat(100_000) + 'tail')).toBe('');
+    expect(performance.now() - t0).toBeLessThan(50);
   });
 });

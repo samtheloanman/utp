@@ -18,12 +18,12 @@ jobs:
     name: Lint, typecheck, build
     runs-on: [self-hosted, linux, utp]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check coding standards caps
         run: bash scripts/check-coding-standards-caps.sh
       - name: Pre-commit guard regression tests
         run: bash scripts/test-pre-commit-guard.sh
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -40,8 +40,8 @@ jobs:
     name: Compile and test contracts
     runs-on: [self-hosted, linux, utp]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -54,8 +54,8 @@ jobs:
     name: DB integrity tests (Postgres 16)
     runs-on: [self-hosted, linux, utp]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm

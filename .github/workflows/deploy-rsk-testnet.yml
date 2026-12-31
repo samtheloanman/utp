@@ -39,8 +39,8 @@ jobs:
       RSK_TESTNET_RPC_URL: ${{ vars.RSK_TESTNET_RPC_URL || 'https://public-node.testnet.rsk.co' }}
       RSK_TESTNET_VOTING_PERIOD: ${{ vars.RSK_TESTNET_VOTING_PERIOD || '2880' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
