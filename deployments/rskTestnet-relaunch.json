@@ -1,0 +1,39 @@
+{
+  "network": "rskTestnet",
+  "chainId": 31,
+  "deployer": "0x43a6059C9e1E504436Ac309b45914271e8D0D00D",
+  "deployedAt": "2026-12-31T05:44:47.741Z",
+  "blockNumber": 8460060,
+  "params": {
+    "votingDelay": 1,
+    "votingPeriod": 90,
+    "quorumPercent": 10,
+    "quorumFloor": "3",
+    "timelockMinDelay": 3600,
+    "guardian": "0x0BCc094a4944aF73ea39bf198c96a2A40dbCC0d5",
+    "dailyMintLimit": 25,
+    "minReputation": "3500000000000000000",
+    "stewards": [
+      "0x1dEDC56D6C4064f90AdE6f38f18faEaB4B3dAF31",
+      "0xcF64AB7A3ac8f437A4E9faDA4036fE11BB257641"
+    ],
+    "attestor": "0x87569307B64E79f4dC7Bc90A81C35C20426c96b8",
+    "rootPoster": "0x864BF09840F813a85a527252e9CAF08798FbE097",
+    "stewardExpiry": 1806470917,
+    "maxPerClaim": "1000000000000000000000"
+  },
+  "contracts": {
+    "DAO": "0x6652A50c194c45E532127c68106B8fa318395B1F",
+    "UtPTimelock": "0x3E0478A36899ee63BD53470d3a803224a63A989B",
+    "HumanPass": "0x7FEe2263D99a0475919d5A650317e2964e731c74",
+    "ProposerGate": "0xb51Fec86bbCd58050FD0b6d31954108700a6F813",
+    "GovernancePlugin": "0x97E6b1e7eCFe0Be25338a5710FF08a31891B525D",
+    "Treasury": "0xa7B6E4aD4B4236e93c3cdEC4D0DA95E8d7360833",
+    "PluginRegistry": "0x8832153ee237ED79A120796FB853611F01Bc5d08",
+    "AppConfig": "0x23B330fE70B1205FcfdAaaB5d1606487cdc33EF1",
+    "RewardsDistributor": "0xdBE16b6Fb335077788D073b44e867b03EBF8395D",
+    "ContributorVault": "0x20f78e3D27CE9472C869CB8e2EB827E2daF757d5",
+    "LiquidityVault": "0xA892CCA1EDA4625541C919D0dcBCF01417A449D7",
+    "UTPGenesisToken": "0xb7A9F88436e1DD2b31194F6cc1A7a1FDE148D14C"
+  }
+}

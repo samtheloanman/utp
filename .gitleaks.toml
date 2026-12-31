@@ -1,0 +1,9 @@
+title = "UTP Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public 20-byte (160-bit) EVM addresses (0x + 40 hex chars); 32-byte (64-hex) private keys and API tokens remain blocked everywhere."
+regexTarget = "secret"
+regexes = ['''^0x[0-9a-fA-F]{40}$''']

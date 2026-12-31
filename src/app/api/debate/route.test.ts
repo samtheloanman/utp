@@ -47,14 +47,19 @@ describe('POST /api/debate security & citation honesty', () => {
     expect(JSON.stringify(json)).not.toContain('Congressional Budget Office');
   });
 
-  it('sanitizePlainText strips HTML tags and angle brackets in linear O(n) time', () => {
+  it('sanitizePlainText strips HTML tags in linear O(n) time while preserving numeric "<" comparisons', () => {
     expect(sanitizePlainText('<b>Generated</b> <i>"quote"</i> <script>x</script>')).toBe(
       'Generated "quote" x',
     );
-    expect(sanitizePlainText('unclosed <tag text')).toBe('unclosed');
-    expect(sanitizePlainText('a < b > c')).toBe('a c');
+    expect(sanitizePlainText('income < $50,000 per year')).toBe('income < $50,000 per year');
+    expect(sanitizePlainText('income < $50,000 and rent > 30%')).toBe(
+      'income < $50,000 and rent > 30%',
+    );
+    expect(sanitizePlainText('rate <50% or >10%')).toBe('rate <50% or >10%');
+    expect(sanitizePlainText('unclosed <tag text')).toBe('unclosed <tag text');
     const t0 = performance.now();
-    expect(sanitizePlainText('<'.repeat(100_000) + 'tail')).toBe('');
-    expect(performance.now() - t0).toBeLessThan(50);
+    expect(sanitizePlainText('<'.repeat(100_000) + 'tail').length).toBe(100_004);
+    expect(sanitizePlainText('<a'.repeat(50_000)).length).toBe(100_000);
+    expect(performance.now() - t0).toBeLessThan(100);
   });
 });
