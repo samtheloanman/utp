@@ -28,7 +28,10 @@ async function fetchGDELT(query: string, maxRecords = 10): Promise<NewsArticle[]
       sort: 'DateDesc',
     });
 
-    const res = await fetch(`${GDELT_API}?${params}`, { next: { revalidate: 300 } });
+    const res = await fetch(`${GDELT_API}?${params}`, {
+      signal: AbortSignal.timeout(4500),
+      next: { revalidate: 300 },
+    });
     if (!res.ok) return [];
 
     const data = await res.json();
@@ -65,7 +68,10 @@ async function fetchNewsData(query: string): Promise<NewsArticle[]> {
       language: 'en',
     });
 
-    const res = await fetch(`${NEWSDATA_API}?${params}`, { next: { revalidate: 600 } });
+    const res = await fetch(`${NEWSDATA_API}?${params}`, {
+      signal: AbortSignal.timeout(4500),
+      next: { revalidate: 600 },
+    });
     if (!res.ok) return [];
 
     const data = await res.json();
