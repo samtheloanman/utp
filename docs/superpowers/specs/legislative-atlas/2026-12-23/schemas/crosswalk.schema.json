@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://utp.local/schemas/legislative-atlas/crosswalk.schema.json",
+  "title": "Legislative Atlas Crosswalk Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "crosswalk_id",
+    "roster_id",
+    "geoid",
+    "ocd_id",
+    "ocd_match_method",
+    "ocd_repo_commit",
+    "ocd_row_name",
+    "ocd_census_geoid",
+    "body_ids",
+    "configured_source_slugs",
+    "mapping_status",
+    "effective_from",
+    "overlap_note"
+  ],
+  "properties": {
+    "crosswalk_id": { "type": "string", "minLength": 3 },
+    "roster_id": { "type": "string", "minLength": 3 },
+    "geoid": { "type": "string", "minLength": 2 },
+    "ocd_id": { "type": ["string", "null"] },
+    "ocd_match_method": {
+      "type": "string",
+      "enum": [
+        "exact_census_geoid",
+        "consolidated_city_geoid",
+        "state_exact_row",
+        "federal_root_row",
+        "dc_district_row",
+        "exact_ocd_row_verified",
+        "unmatched"
+      ]
+    },
+    "ocd_repo_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "ocd_row_name": { "type": ["string", "null"] },
+    "ocd_census_geoid": { "type": ["string", "null"] },
+    "body_ids": { "type": "array", "items": { "type": "string" } },
+    "configured_source_slugs": { "type": "array", "items": { "type": "string" } },
+    "mapping_status": {
+      "type": "string",
+      "enum": ["mapped_verified", "mapped_configured_retest", "unmapped_pending_audit"]
+    },
+    "effective_from": { "type": ["string", "null"] },
+    "overlap_note": { "type": ["string", "null"] }
+  }
+}
