@@ -1,6 +1,6 @@
 # Post-merge audit: PRs #68, #69, #71 (2026-12-27)
 
-**"Ski mask" read as "schema". No 100x receipt: the `100x` CLI is not installed. Nothing here is deployed; fixes are in PR #72.**
+**No 100x receipt: the `100x` CLI is not installed. Nothing here is deployed; fixes are in PR #72.**
 
 Production: `dpl_93Ec5QXvVzQVfRi1q8KZY6snBnbP`, commit `85729d6`. Supabase project `tuajgdhslxqmiaehsend`.
 
