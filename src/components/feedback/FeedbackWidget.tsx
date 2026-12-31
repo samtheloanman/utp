@@ -15,6 +15,18 @@ export function FeedbackWidget() {
   const [website, setWebsite] = useState(''); // honeypot: humans never see it
   const [state, setState] = useState<SendState>('idle');
 
+  React.useEffect(() => {
+    const onOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ category?: string; prefill?: string }>).detail;
+      if (detail?.category) setCategory(detail.category);
+      if (detail?.prefill) setMessage(detail.prefill);
+      setState('idle');
+      setOpen(true);
+    };
+    window.addEventListener('utp:open-feedback', onOpen);
+    return () => window.removeEventListener('utp:open-feedback', onOpen);
+  }, []);
+
   if (pathname?.startsWith('/embed')) return null;
 
   const close = () => {

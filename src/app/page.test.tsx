@@ -75,7 +75,7 @@ describe('home feed with priority ballots', () => {
     render(<FeedView />);
     expect(document.body.textContent).toContain('Loading priority topics…');
     expect(fromToSpy).not.toHaveBeenCalled();
-    await screen.findByText('Test Ballot 1');
+    expect(await screen.findByRole('heading', { name: 'Test Ballot 1' })).toBeTruthy();
     await waitFor(() => expect(fromToSpy).toHaveBeenCalled());
   });
 
@@ -83,6 +83,38 @@ describe('home feed with priority ballots', () => {
     render(<FeedView />);
     const t = document.body.textContent || '';
     expect(t).not.toMatch(/verified|Live|live issues|Updated continuously/);
+  });
+
+  it('renders Polymarket hero rail, category strip, and caps initial grid at 20 cards with Load more', async () => {
+    const manyBallots = Array.from({ length: 25 }, (_, i) => ({
+      ...mockBallots[0],
+      id: `ballot-many-${i + 1}`,
+      title: i < 3 ? `USA: Grid Tariff Ballot ${i + 1}` : `Global Topic Ballot ${i + 1}`,
+      created_at: new Date(Date.now() - i * 60_000).toISOString(),
+    }));
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ballots: manyBallots, total: manyBallots.length }),
+    }) as unknown as typeof fetch;
+
+    render(<FeedView />);
+    await screen.findByRole('heading', { name: 'USA: Grid Tariff Ballot 1' });
+
+    // Polymarket hero rail & feature pills
+    expect(screen.getByText(/Breaking News/i)).toBeTruthy();
+    expect(screen.getByText(/Hot topics/i)).toBeTruthy();
+    expect(screen.getByText('Explore all')).toBeTruthy();
+    expect(screen.getByText('Bias Comparison')).toBeTruthy();
+
+    // Initial render capped at 20 ballot cards
+    expect(document.querySelectorAll('.pm-market-card')).toHaveLength(20);
+    const loadMoreBtn = screen.getByRole('button', { name: /Load more topics \(5 remaining\)/i });
+    fireEvent.click(loadMoreBtn);
+    expect(document.querySelectorAll('.pm-market-card')).toHaveLength(25);
+
+    // Region chip filter narrows grid to USA ballots
+    fireEvent.click(screen.getByRole('button', { name: 'USA' }));
+    expect(document.querySelectorAll('.pm-market-card')).toHaveLength(3);
   });
 });
 describe('voting on a priority ballot', () => {
