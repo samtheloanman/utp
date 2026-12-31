@@ -42,11 +42,54 @@ function SourceClipsDrawer({
   onClose: () => void;
 }) {
   const [selectedClipIdx, setSelectedClipIdx] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const clip: FairUseSourceClip = reel.sourceClips[selectedClipIdx] ?? reel.sourceClips[0];
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeBtnRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const container = dialogRef.current;
+        if (!container) return;
+        const focusables = Array.from(
+          container.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], iframe, [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      previouslyFocused?.focus?.();
+    };
+  }, [onClose]);
 
   return (
     <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="reel-drawer"
         role="dialog"
         aria-modal="true"
@@ -58,7 +101,7 @@ function SourceClipsDrawer({
             <span className="reel-chip-meta">{reel.fairUseNotice}</span>
             <h3>{reel.headline}</h3>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+          <button ref={closeBtnRef} type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
             Close
           </button>
         </div>
@@ -104,9 +147,14 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
   const [paused, setPaused] = useState(false);
   const [currentSec, setCurrentSec] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [videoError, setVideoError] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const activeReel = HERO_VIDEO_REELS[activeIndex] ?? HERO_VIDEO_REELS[0];
+
+  useEffect(() => {
+    setVideoError(false);
+  }, [activeIndex]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -202,21 +250,37 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
             }
           >
             <div className="reel-video-shell">
-              <video
-                ref={videoRef}
-                key={activeReel.videoSrc}
-                className="reel-video-el"
-                src={activeReel.videoSrc}
-                poster={activeReel.posterSrc}
-                autoPlay
-                muted={muted}
-                playsInline
-                preload="metadata"
-                onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
-                onEnded={() => {
-                  if (!drawerOpen) handleNext();
-                }}
-              />
+              {videoError ? (
+                <div className="reel-fallback" role="status">
+                  <p style={{ margin: '0 0 10px' }}>
+                    Video briefing failed to load on this connection. Open the timestamped source clips below.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setDrawerOpen(true)}
+                  >
+                    Watch Source Clips ({activeReel.sourceClips.length})
+                  </button>
+                </div>
+              ) : (
+                <video
+                  ref={videoRef}
+                  key={activeReel.videoSrc}
+                  className="reel-video-el"
+                  src={activeReel.videoSrc}
+                  poster={activeReel.posterSrc}
+                  autoPlay
+                  muted={muted}
+                  playsInline
+                  preload="metadata"
+                  onError={() => setVideoError(true)}
+                  onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
+                  onEnded={() => {
+                    if (!drawerOpen) handleNext();
+                  }}
+                />
+              )}
 
               <div className="reel-stage-bar">
                 <span className="reel-host-tag">
