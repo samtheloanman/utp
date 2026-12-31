@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { privateKeyToAccount } from 'viem/accounts';
 import { requireUser } from '@/lib/supabaseAuth/requireUser';
 import { createUserScopedClient } from '@/lib/supabaseAuth/userClient';
 import { readJsonBody, rpcErrorResponse } from '@/lib/api/social';
@@ -14,12 +15,40 @@ import {
   resolveHumanPassChainId,
   resolveHumanPassRpcUrl,
   signHumanPassAttestation,
+  type HumanPassOnChainState,
 } from '@/lib/dao/humanPassAttestation';
 
 interface ApprovalRow {
   user_id: string;
   status: 'pending' | 'approved' | 'revoked';
   attested_at: string | null;
+}
+
+/**
+ * Returns the error to send if the contract would reject this mint, or null.
+ * Each tester gets one attestation, so this must run before the claim is recorded.
+ */
+function mintBlocker(
+  onChain: HumanPassOnChainState,
+  expected: { chainId: number; attestor: string },
+): NextResponse | null {
+  if (onChain.chainId !== expected.chainId || onChain.attestor !== expected.attestor) {
+    console.error('HumanPass signing config does not match the contract', {
+      expected,
+      actual: { chainId: onChain.chainId, attestor: onChain.attestor },
+    });
+    return NextResponse.json({ message: 'HumanPass minting is not configured correctly' }, { status: 503 });
+  }
+  if (onChain.mintPaused) {
+    return NextResponse.json({ message: 'HumanPass minting is currently paused on-chain' }, { status: 503 });
+  }
+  if (onChain.passOfNullifier !== BigInt(0) || onChain.passOfHolder !== BigInt(0)) {
+    return NextResponse.json({ message: 'A live HumanPass already exists for this tester or wallet' }, { status: 409 });
+  }
+  if (onChain.dailyMintsLeft <= BigInt(0)) {
+    return NextResponse.json({ message: 'Today’s HumanPass limit is reached; try again tomorrow (UTC)' }, { status: 429 });
+  }
+  return null;
 }
 
 /**
@@ -104,18 +133,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (onChain.mintPaused) {
-    return NextResponse.json(
-      { message: 'HumanPass minting is currently paused on-chain' },
-      { status: 503 },
-    );
-  }
-  if (onChain.passOfNullifier !== BigInt(0) || onChain.passOfHolder !== BigInt(0)) {
-    return NextResponse.json(
-      { message: 'A live HumanPass already exists for this tester or wallet' },
-      { status: 409 },
-    );
-  }
+  const attestor = privateKeyToAccount(attestorPrivateKey).address;
+  const notMintable = mintBlocker(onChain, { chainId, attestor });
+  if (notMintable) return notMintable;
 
   const deadline = computeAttestationDeadline();
   const signed = await signHumanPassAttestation({

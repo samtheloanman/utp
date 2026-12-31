@@ -24,6 +24,7 @@ export const DEFAULT_ATTESTATION_TTL_SECONDS = 900; // 15 minutes
 export const MIN_ATTESTATION_TTL_SECONDS = 60;
 export const MAX_ATTESTATION_TTL_SECONDS = 3600;
 
+const SECONDS_PER_DAY = BigInt(86_400);
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
 
@@ -84,6 +85,20 @@ export const HUMAN_PASS_ABI = [
     inputs: [],
     outputs: [{ name: '', type: 'address' }],
   },
+  {
+    type: 'function',
+    name: 'dailyMintLimit',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'mintedOnDay',
+    stateMutability: 'view',
+    inputs: [{ name: '', type: 'uint256' }],
+    outputs: [{ name: '', type: 'uint256' }],
+  },
 ] as const;
 
 export class AttestorConfigError extends Error {
@@ -125,6 +140,11 @@ export interface VerifyHumanPassAttestationInput {
 }
 
 export interface HumanPassOnChainState {
+  /** Chain the RPC actually serves, not the configured one. */
+  chainId: number;
+  attestor: Address;
+  /** Mints still allowed today, by the chain's own clock. */
+  dailyMintsLeft: bigint;
   nonce: bigint;
   passOfNullifier: bigint;
   passOfHolder: bigint;
@@ -303,7 +323,23 @@ export async function readHumanPassOnChainState(
     transport: http(input.rpcUrl, { timeout: 8_000 }),
   });
 
-  const [nonce, passOfNullifier, passOfHolder, mintPaused] = await Promise.all([
+  const contract = { address: input.contractAddress, abi: HUMAN_PASS_ABI } as const;
+  const { timestamp } = await client.getBlock();
+
+  const [
+    chainId,
+    attestor,
+    dailyMintLimit,
+    mintedToday,
+    nonce,
+    passOfNullifier,
+    passOfHolder,
+    mintPaused,
+  ] = await Promise.all([
+    client.getChainId(),
+    client.readContract({ ...contract, functionName: 'attestor' }),
+    client.readContract({ ...contract, functionName: 'dailyMintLimit' }),
+    client.readContract({ ...contract, functionName: 'mintedOnDay', args: [timestamp / SECONDS_PER_DAY] }),
     client.readContract({
       address: input.contractAddress,
       abi: HUMAN_PASS_ABI,
@@ -329,5 +365,13 @@ export async function readHumanPassOnChainState(
     }),
   ]);
 
-  return { nonce, passOfNullifier, passOfHolder, mintPaused };
+  return {
+    chainId,
+    attestor,
+    dailyMintsLeft: dailyMintLimit - mintedToday,
+    nonce,
+    passOfNullifier,
+    passOfHolder,
+    mintPaused,
+  };
 }

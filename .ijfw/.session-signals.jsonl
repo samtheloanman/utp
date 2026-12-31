@@ -1,0 +1,2 @@
+{"ts":"2026-12-31T03:13:40Z","error":"export class AttestorConfigError extends Error {","fail":null}
+{"ts":"2026-12-31T03:14:29Z","error":"      setActionError(err instanceof Error ? err.message : 'Unable to reach enrolment service.');","fail":null}

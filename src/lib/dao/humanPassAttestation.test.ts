@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { getAddress, keccak256, encodePacked, recoverTypedDataAddress, toHex, type Address, type Hex } from 'viem';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { decodeFunctionData, getAddress, keccak256, encodePacked, recoverTypedDataAddress, toHex, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   AttestorConfigError,
+  HUMAN_PASS_ABI,
   HUMAN_PASS_EIP712_DOMAIN_NAME,
   HUMAN_PASS_EIP712_DOMAIN_VERSION,
   HUMAN_PASS_EIP712_TYPES,
   HUMAN_PASS_NULLIFIER_DOMAIN,
   deriveHumanPassNullifier,
+  readHumanPassOnChainState,
   resolveAttestorAccount,
   resolveHumanPassAddress,
   resolveHumanPassChainId,
@@ -165,5 +167,53 @@ describe('humanPassAttestation', () => {
     expect(resolveHumanPassChainId({})).toBe(31);
     expect(resolveHumanPassChainId({ NEXT_PUBLIC_CHAIN_ID: '31337' })).toBe(31337);
     expect(resolveHumanPassChainId({ NEXT_PUBLIC_CHAIN_ID: 'invalid' })).toBe(31);
+  });
+});
+
+describe('readHumanPassOnChainState', () => {
+  const NOW = 1_800_000_000;
+  const ATTESTOR = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
+
+  /** Answers JSON-RPC like a node that has minted `minted` passes today. */
+  function stubNode(minted: number) {
+    const word = (n: number | bigint) => `0x${n.toString(16).padStart(64, '0')}`;
+    const results: Record<string, string> = {
+      mintNonce: word(0),
+      passOfNullifier: word(0),
+      passOfHolder: word(0),
+      mintPaused: word(0),
+      attestor: word(BigInt(ATTESTOR)),
+      dailyMintLimit: word(25),
+    };
+    const answer = ({ id, method, params }: { id: number; method: string; params: [{ data: Hex }] }) => {
+      if (method === 'eth_chainId') return { jsonrpc: '2.0', id, result: '0x1f' };
+      if (method === 'eth_getBlockByNumber') {
+        return { jsonrpc: '2.0', id, result: { timestamp: `0x${NOW.toString(16)}`, transactions: [] } };
+      }
+      const call = decodeFunctionData({ abi: HUMAN_PASS_ABI, data: params[0].data });
+      if (call.functionName === 'mintedOnDay') {
+        const today = call.args[0] === BigInt(Math.floor(NOW / 86_400));
+        return { jsonrpc: '2.0', id, result: word(today ? minted : 0) };
+      }
+      return { jsonrpc: '2.0', id, result: results[call.functionName] };
+    };
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => Response.json(answer(JSON.parse(String(init.body)))));
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [0, 25],
+    [24, 1],
+    [25, 0],
+  ])('after %i mints today reports %i left, with the chain and attestor', async (minted, left) => {
+    stubNode(minted);
+    const state = await readHumanPassOnChainState({
+      contractAddress: '0x1111111111111111111111111111111111111111',
+      rpcUrl: 'http://node.test',
+      walletAddress: ATTESTOR,
+      nullifierHash: `0x${'aa'.repeat(32)}`,
+    });
+    expect(state).toMatchObject({ chainId: 31, attestor: ATTESTOR, dailyMintsLeft: BigInt(left) });
   });
 });
