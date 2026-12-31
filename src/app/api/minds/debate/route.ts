@@ -10,7 +10,7 @@ interface DebateRequestBody {
 export async function POST(req: NextRequest) {
   let body: DebateRequestBody;
   try {
-    body = (await req.json()) as DebateRequestBody;
+    body = ((await req.json()) ?? {}) as DebateRequestBody;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
   }

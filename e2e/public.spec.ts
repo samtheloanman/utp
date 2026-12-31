@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test';
 test('home page loads with the main navigation', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Uniting the People').first()).toBeVisible();
-  for (const name of ['Bills', 'Propose', 'Governance']) {
+  for (const name of ['Bills', 'Propose', 'Verify']) {
     await expect(page.getByRole('link', { name, exact: true }).first()).toBeAttached();
   }
 });
 
 test('coverage lists places and opens a place with sourced legislation', async ({ page }) => {
   await page.goto('/coverage');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Local government coverage');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Government legislation coverage');
   expect(await page.locator('a[href^="/legislature?local="]').count()).toBeGreaterThanOrEqual(30);
   await page.getByRole('link', { name: 'San Francisco', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('San Francisco');

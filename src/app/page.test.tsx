@@ -119,7 +119,7 @@ describe('voting on a priority ballot', () => {
     fireEvent.click(button);
     await waitFor(() => expect(button.className).toContain('selected'));
     await waitFor(() =>
-      expect(fetchMock.mock.calls.filter(([u]) => u === '/api/ballot/list')).toHaveLength(2),
+      expect(fetchMock.mock.calls.filter(([u]) => u === '/api/ballot/list?limit=50')).toHaveLength(2),
     );
   });
 

@@ -409,6 +409,10 @@ export function MindsArenaClient({ initialTopicId }: { initialTopicId?: string }
           ))}
         </div>
 
+        {matchingMinds.length === 0 && (
+          <p role="status">No minds match that search. Try a name, a framework or a published work.</p>
+        )}
+
         <section className="minds-roster-grid" aria-label="2,000 Minds Roster">
           {visibleMinds.map((mind) => {
             const isSelected = selectedSlugs.includes(mind.slug);
