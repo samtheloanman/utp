@@ -10,6 +10,7 @@
  */
 const { wireCore, ZERO } = require("./deploy-core.cjs");
 
+const STEWARD_TERM_SECONDS = 90 * 24 * 3600;
 const REQUIRED = ["attestor", "rootPoster", "maxPerClaim", "stewardExpiry"];
 
 function requireParams(p) {
@@ -152,4 +153,37 @@ async function verifyRelaunch(r, logger) {
   return checks.length;
 }
 
-module.exports = { deployRelaunch, verifyRelaunch };
+/**
+ * Rootstock testnet parameters from the environment. Every role is an owner decision, so
+ * nothing defaults, and no operational role may share a key with another or with the deployer.
+ */
+function testnetParams(ethers, env, deployerAddress, now) {
+  const read = (name) => {
+    const raw = (env[name] || "").trim();
+    if (!raw) throw new Error(`Missing ${name}`);
+    return raw;
+  };
+  const address = (name, raw = read(name)) => {
+    if (!ethers.isAddress(raw) || raw === ZERO) throw new Error(`${name} is not a valid address: "${raw}"`);
+    return ethers.getAddress(raw);
+  };
+  const attestor = address("HUMANPASS_ATTESTOR_ADDRESS");
+  const rootPoster = address("ROOT_POSTER_ADDRESS");
+  const guardian = address("GUARDIAN_ADDRESS");
+  const roles = [ethers.getAddress(deployerAddress), attestor, rootPoster, guardian];
+  if (new Set(roles).size !== roles.length) {
+    throw new Error("Deployer, attestor, root poster and guardian must be four different accounts");
+  }
+  const stewards = read("STEWARD_ADDRESSES").split(",").map((s) => address("STEWARD_ADDRESSES", s.trim()));
+  return {
+    attestor,
+    rootPoster,
+    guardian,
+    stewards,
+    stewardExpiry: now + STEWARD_TERM_SECONDS,
+    maxPerClaim: ethers.parseEther(read("MAX_PER_CLAIM_UTP")),
+    votingPeriod: Number(env.RSK_TESTNET_VOTING_PERIOD || 2880),
+  };
+}
+
+module.exports = { deployRelaunch, verifyRelaunch, testnetParams, STEWARD_TERM_SECONDS };
