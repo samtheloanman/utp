@@ -52,7 +52,7 @@
       "bytes": 26079
     },
     "coverage.md": {
-      "sha256": "7e08c85bfc631344a32b4082da658933e52e3b7dad960ed3f38f75057a811fee",
+      "sha256": "8b651daf6052f86f9afe7741aade9b3407bb64080f703a349ded0887eb7bdd69",
       "bytes": 22761
     },
     "crosswalk.jsonl": {
@@ -132,12 +132,12 @@
       "bytes": 23882
     },
     "scripts/generate_coverage.py": {
-      "sha256": "36e3ec14cb213c31871e9c1ad8ae7e29d3046ed61c39aad61912368de58dd1b5",
-      "bytes": 20563
+      "sha256": "466e4b69c4bc5a00d7385fccee0370b435e2b56a6d0b2f299c190198b60098dc",
+      "bytes": 20691
     },
     "scripts/run_probes.py": {
-      "sha256": "c844d94daec0725673fc613cdaa01f71e388e4e2b3ac3b9595d7fbce1c398a5f",
-      "bytes": 77507
+      "sha256": "1f0bf24592b92c62274b79daa40cd6e22417456342357223468d20e0d6e2efb7",
+      "bytes": 78541
     },
     "scripts/validate_artifacts.py": {
       "sha256": "005bcbe0285ac9a19adff24f351c634c718e8dba13c9e2a81a1a4e6f7dbb0b79",

@@ -112,7 +112,8 @@ def _level_counters(
         b = bodies_by_id[ep["body_ids"][0]]
         c = by_level[b["level"]]
         c["endpoints_total"] += 1
-        if b["configured_in_utp"]:
+        # A body can have several sources; only the one the app uses is configured.
+        if b["configured_in_utp"] and ep["source_id"] == b["utp_source_slug"]:
             c["configured_endpoints"] += 1
         c[outcome_key.get(probes_by_ep[ep["endpoint_id"]]["outcome"], "other_error")] += 1
         c[f"access_{ep['access_mode']}"] += 1

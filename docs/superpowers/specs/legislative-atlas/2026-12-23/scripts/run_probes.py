@@ -949,6 +949,30 @@ def _probe_state_sources(
     ))
 
 
+def set_status_from_probes(
+    bodies: list[dict[str, Any]],
+    endpoints: list[dict[str, Any]],
+    probes: list[dict[str, Any]],
+) -> None:
+    """Give each body the best status its own probes support, replacing the initial value."""
+    outcome_by_ep = {p["endpoint_id"]: p["outcome"] for p in probes}
+    status_by_outcome = (
+        ("verified_live", "verified_live"),
+        ("verified_stale_archived", "verified_stale_archived"),
+        ("auth_needed", "verified_auth_gated"),
+    )
+    for body in bodies:
+        outcomes = {
+            outcome_by_ep.get(ep["endpoint_id"])
+            for ep in endpoints
+            # A reachable API description does not show that the records are reachable.
+            if body["body_id"] in ep["body_ids"] and ep["endpoint_id"] != "ep-openstates-openapi"
+        }
+        body["verification_status"] = next(
+            (status for outcome, status in status_by_outcome if outcome in outcomes), "verified_link_only"
+        )
+
+
 def probe_federal_and_state(
     bodies: list[dict[str, Any]],
     endpoints: list[dict[str, Any]],
@@ -957,6 +981,7 @@ def probe_federal_and_state(
 ) -> None:
     _probe_federal_sources(bodies, endpoints, probes, fixtures_dir)
     _probe_state_sources(endpoints, probes)
+    set_status_from_probes(bodies, endpoints, probes)
 
 
 def probe_legistar_client(

@@ -37,8 +37,8 @@
 
 | Level | Probed Endpoints | Configured | Verified Live | Stale/Archived | Auth-Needed | Other/Error | `download` | `metadata-plus-link` | `link-only` | `pending-review` | Ingested (Prod) | Publicly Visible (Prod) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
-| federal | 4 | 4 | 3 | 0 | 1 | 0 | 4 | 0 | 0 | 0 | `unknown` | `unknown` |
-| state | 4 | 3 | 2 | 0 | 2 | 0 | 2 | 1 | 0 | 1 | `unknown` | `unknown` |
+| federal | 4 | 1 | 3 | 0 | 1 | 0 | 4 | 0 | 0 | 0 | `unknown` | `unknown` |
+| state | 4 | 2 | 2 | 0 | 2 | 0 | 2 | 1 | 0 | 1 | `unknown` | `unknown` |
 | county | 30 | 27 | 27 | 2 | 0 | 1 | 0 | 28 | 0 | 2 | `unknown` | `unknown` |
 | municipal | 78 | 72 | 63 | 9 | 4 | 2 | 0 | 67 | 2 | 9 | `unknown` | `unknown` |
 
