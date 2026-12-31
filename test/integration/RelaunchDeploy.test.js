@@ -6,7 +6,7 @@ import relaunch from "../../scripts/lib/deploy-relaunch.cjs";
 import { DAY, e, mintPass, rewardTree } from "../helpers/relaunch.js";
 const { ethers } = hre;
 const { verifyCore } = core;
-const { deployRelaunch, verifyRelaunch, testnetParams } = relaunch;
+const { deployRelaunch, verifyRelaunch, testnetParams, requiredBalance } = relaunch;
 
 describe("Relaunch deployment (deployRelaunch)", function () {
     let deployer, attestor, poster, steward, v1, v2, member, dev, partner;
@@ -64,7 +64,19 @@ describe("Relaunch deployment (deployRelaunch)", function () {
 
     it("holds every core and relaunch invariant", async function () {
         expect(await verifyCore(r, deployer.address)).to.be.greaterThan(0);
-        expect(await verifyRelaunch(r)).to.equal(23);
+        expect(await verifyRelaunch(r)).to.equal(26);
+    });
+
+    it("fails verification when the attestor, guardian or steward expiry is not the one requested", async function () {
+        for (const [key, value] of [["attestor", v1.address], ["guardian", v1.address], ["stewardExpiry", base.stewardExpiry + 1]]) {
+            const wrong = { ...r, params: { ...r.params, [key]: value } };
+            await expect(verifyRelaunch(wrong), key).to.be.rejectedWith("invariant(s) failed");
+        }
+    });
+
+    it("refuses to estimate the deploy cost without a gas price", function () {
+        expect(requiredBalance(2n)).to.equal(40_800_000n);
+        for (const price of [null, undefined, 0n]) expect(() => requiredBalance(price)).to.throw("gas price");
     });
 
     it("refuses to deploy without a poster, a per-claim maximum or a steward", async function () {
@@ -140,5 +152,12 @@ describe("Relaunch deployment (deployRelaunch)", function () {
         for (const name of Object.keys(env)) expect(build({ [name]: "" }), name).to.throw(`Missing ${name}`);
         expect(build({ STEWARD_ADDRESSES: "veda" })).to.throw("not a valid address");
         expect(build({ GUARDIAN_ADDRESS: deployer.address })).to.throw("four different accounts");
+
+        expect(p.votingPeriod).to.equal(2880);
+        expect(build({ RSK_TESTNET_VOTING_PERIOD: "20" })().votingPeriod).to.equal(20);
+        for (const bad of ["0", "-5", "1.5", "abc", "4294967296"]) {
+            expect(build({ RSK_TESTNET_VOTING_PERIOD: bad }), bad).to.throw("RSK_TESTNET_VOTING_PERIOD");
+        }
+        for (const bad of ["0", "-1"]) expect(build({ MAX_PER_CLAIM_UTP: bad }), bad).to.throw("MAX_PER_CLAIM_UTP");
     });
 });

@@ -7,6 +7,15 @@ import { normalizeWalletAddress } from '@/lib/dao/humanPassAttestation';
 
 const TX_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 const MAX_NOTES_LEN = 500;
+const UNIQUE_VIOLATION = '23505';
+
+/** Like rpcErrorResponse, but a wallet or transaction hash already in use is a 409. */
+function testerErrorResponse(error: { code?: string; message?: string }, context: string): NextResponse {
+  if (error.code === UNIQUE_VIOLATION) {
+    return NextResponse.json({ message: 'That wallet or transaction is already linked to another tester' }, { status: 409 });
+  }
+  return rpcErrorResponse(error, context);
+}
 
 /**
  * GET /api/dao/testers
@@ -82,7 +91,7 @@ export async function POST(req: NextRequest) {
       p_wallet_address: wallet,
       p_notes: notes,
     });
-    if (error) return rpcErrorResponse(error, 'request_alpha_tester_access');
+    if (error) return testerErrorResponse(error, 'request_alpha_tester_access');
     return NextResponse.json({ approval: data });
   }
 
@@ -98,7 +107,7 @@ export async function POST(req: NextRequest) {
       p_status: action === 'approve' ? 'approved' : 'revoked',
       p_notes: notes,
     });
-    if (error) return rpcErrorResponse(error, 'set_alpha_tester_status');
+    if (error) return testerErrorResponse(error, 'set_alpha_tester_status');
     return NextResponse.json({ approval: data });
   }
 
@@ -129,6 +138,6 @@ export async function PATCH(req: NextRequest) {
   const { data, error } = await db.rpc('record_alpha_tester_mint_tx', {
     p_tx_hash: passTxHash,
   });
-  if (error) return rpcErrorResponse(error, 'record_alpha_tester_mint_tx');
+  if (error) return testerErrorResponse(error, 'record_alpha_tester_mint_tx');
   return NextResponse.json({ approval: data });
 }

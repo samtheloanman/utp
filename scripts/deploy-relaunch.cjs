@@ -13,12 +13,13 @@ const fs = require("fs");
 const path = require("path");
 const hre = require("hardhat");
 const { verifyCore } = require("./lib/deploy-core.cjs");
-const { deployRelaunch, verifyRelaunch, testnetParams, STEWARD_TERM_SECONDS } = require("./lib/deploy-relaunch.cjs");
+const {
+  deployRelaunch, verifyRelaunch, testnetParams, requiredBalance, STEWARD_TERM_SECONDS,
+} = require("./lib/deploy-relaunch.cjs");
 
 const LOCAL = new Set(["hardhat", "localhost"]);
 const TESTNET = "rskTestnet";
 const TESTNET_CHAIN_ID = 31n;
-const DEPLOY_GAS = 13_600_000n; // measured on the local rehearsal
 const OUT_FILE = path.join(__dirname, "..", "deployments", "rskTestnet-relaunch.json");
 
 async function rehearsalParams(now) {
@@ -42,7 +43,7 @@ async function preflight(deployer) {
   if (chainId !== TESTNET_CHAIN_ID) throw new Error(`Expected chain ${TESTNET_CHAIN_ID}, RPC reports ${chainId}`);
   const balance = await provider.getBalance(deployer.address);
   const { gasPrice } = await provider.getFeeData();
-  const needed = (DEPLOY_GAS * gasPrice * 3n) / 2n;
+  const needed = requiredBalance(gasPrice);
   if (balance < needed) {
     throw new Error(`Deployer holds ${hre.ethers.formatEther(balance)} tRBTC, needs ${hre.ethers.formatEther(needed)}`);
   }

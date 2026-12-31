@@ -11,7 +11,15 @@
 const { wireCore, ZERO } = require("./deploy-core.cjs");
 
 const STEWARD_TERM_SECONDS = 90 * 24 * 3600;
+const DEPLOY_GAS = 13_600_000n; // measured on the local rehearsal
+const MAX_UINT32 = 2 ** 32 - 1;
 const REQUIRED = ["attestor", "rootPoster", "maxPerClaim", "stewardExpiry"];
+
+/** Balance the deployer needs: the measured gas plus half again. */
+function requiredBalance(gasPrice) {
+  if (!gasPrice) throw new Error("RPC returned no gas price, so the deploy cost cannot be checked");
+  return (DEPLOY_GAS * gasPrice * 3n) / 2n;
+}
 
 function requireParams(p) {
   const missing = REQUIRED.filter((k) => !p[k] || p[k] === ZERO);
@@ -132,6 +140,7 @@ async function bucketChecks(r) {
 
 async function verifyRelaunch(r, logger) {
   const { timelock, pass, gate, governance, token } = r.contracts;
+  const expiries = await Promise.all(r.params.stewards.map((s) => gate.stewardUntil(s)));
   const a = r.addresses;
   const same = (x, y) => x.toLowerCase() === y.toLowerCase();
   const checks = [
@@ -139,6 +148,9 @@ async function verifyRelaunch(r, logger) {
     ["governor uses the proposer gate", same(await governance.proposerGate(), a.ProposerGate)],
     ["quorum floor set", (await governance.quorumFloor()) === BigInt(r.params.quorumFloor)],
     ["hybrid PQ mode off", (await governance.requireHybridAuth()) === false],
+    ["pass attestor set", same(await pass.attestor(), r.params.attestor)],
+    ["pass guardian set", same(await pass.guardian(), r.params.guardian)],
+    ["every steward has the requested expiry", expiries.every((t) => t === BigInt(r.params.stewardExpiry))],
     ["pass revoke/rotate owned by timelock", same(await pass.timelock(), a.UtPTimelock)],
     ["gate owned by timelock", same(await gate.timelock(), a.UtPTimelock)],
     ["token unlock owned by timelock", same(await token.timelock(), await timelock.getAddress())],
@@ -174,6 +186,12 @@ function testnetParams(ethers, env, deployerAddress, now) {
   if (new Set(roles).size !== roles.length) {
     throw new Error("Deployer, attestor, root poster and guardian must be four different accounts");
   }
+  const maxPerClaim = ethers.parseEther(read("MAX_PER_CLAIM_UTP"));
+  if (maxPerClaim <= 0n) throw new Error("MAX_PER_CLAIM_UTP must be more than zero");
+  const votingPeriod = Number(env.RSK_TESTNET_VOTING_PERIOD || 2880);
+  if (!Number.isInteger(votingPeriod) || votingPeriod < 1 || votingPeriod > MAX_UINT32) {
+    throw new Error("RSK_TESTNET_VOTING_PERIOD must be a whole number of blocks, at least 1");
+  }
   const stewards = read("STEWARD_ADDRESSES").split(",").map((s) => address("STEWARD_ADDRESSES", s.trim()));
   return {
     attestor,
@@ -181,9 +199,9 @@ function testnetParams(ethers, env, deployerAddress, now) {
     guardian,
     stewards,
     stewardExpiry: now + STEWARD_TERM_SECONDS,
-    maxPerClaim: ethers.parseEther(read("MAX_PER_CLAIM_UTP")),
-    votingPeriod: Number(env.RSK_TESTNET_VOTING_PERIOD || 2880),
+    maxPerClaim,
+    votingPeriod,
   };
 }
 
-module.exports = { deployRelaunch, verifyRelaunch, testnetParams, STEWARD_TERM_SECONDS };
+module.exports = { deployRelaunch, verifyRelaunch, testnetParams, requiredBalance, STEWARD_TERM_SECONDS };
