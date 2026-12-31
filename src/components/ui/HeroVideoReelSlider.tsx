@@ -141,6 +141,15 @@ function SourceClipsDrawer({
   );
 }
 
+const UTP_FEATURE_HIGHLIGHTS = [
+  { label: 'How UtP Works', href: '/how-it-works', icon: 'book' },
+  { label: 'Bias Comparison', href: '/news', icon: 'news' },
+  { label: 'Verify Votes', href: '/verify', icon: 'shield' },
+  { label: '2,000 Minds', href: '/minds', icon: 'spark' },
+  { label: '1P1V Governance', href: '/governance', icon: 'gov' },
+  { label: 'Enrol HumanPass', href: '/enrol', icon: 'users' },
+] as const;
+
 export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelSliderProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -178,6 +187,15 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
   const activeCaption =
     activeReel.captions.find((c) => currentSec >= c.startSec && currentSec <= c.endSec) ??
     activeReel.captions[0];
+
+  const prevIndex = (activeIndex - 1 + HERO_VIDEO_REELS.length) % HERO_VIDEO_REELS.length;
+  const nextIndex = (activeIndex + 1) % HERO_VIDEO_REELS.length;
+  const prevReel = HERO_VIDEO_REELS[prevIndex];
+  const nextReel = HERO_VIDEO_REELS[nextIndex];
+
+  const handlePrev = () => {
+    setActiveIndex(prevIndex);
+  };
 
   const handleNext = () => {
     setActiveIndex((prev) => (prev + 1) % HERO_VIDEO_REELS.length);
@@ -223,6 +241,15 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
               <Icon name="external" size={15} stroke={1.9} />
               Watch Source Clips ({activeReel.sourceClips.length})
             </button>
+          </div>
+
+          <div className="reel-feature-pills" aria-label="UtP platform features">
+            {UTP_FEATURE_HIGHLIGHTS.map((feat) => (
+              <Link key={feat.href} href={feat.href} className="reel-feature-pill">
+                <Icon name={feat.icon} size={13} stroke={2} />
+                <span>{feat.label}</span>
+              </Link>
+            ))}
           </div>
 
           <div className="reel-stats-strip intro-stats">
@@ -329,6 +356,35 @@ export function HeroVideoReelSlider({ ballotCount, totalVoices }: HeroVideoReelS
             </Link>
           </div>
         </div>
+      </div>
+
+      <div className="reel-pm-nav" aria-label="Featured reel navigation">
+        <button
+          type="button"
+          className="reel-pm-step"
+          onClick={handlePrev}
+          aria-label={`Previous reel: ${prevReel.shortTab}`}
+        >
+          <span aria-hidden="true">‹</span> {prevReel.shortTab}
+        </button>
+
+        <div className="reel-pm-dots" aria-hidden="true">
+          {HERO_VIDEO_REELS.map((reel, idx) => (
+            <span
+              key={reel.id}
+              className={`reel-pm-dot${idx === activeIndex ? ' active' : ''}`}
+            />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="reel-pm-step reel-pm-step-next"
+          onClick={handleNext}
+          aria-label={`Next reel: ${nextReel.shortTab}`}
+        >
+          {nextReel.shortTab} <span aria-hidden="true">›</span>
+        </button>
       </div>
 
       <div className="reel-scrubber" role="tablist" aria-label="Civic video chapters">

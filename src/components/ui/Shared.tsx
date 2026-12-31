@@ -199,44 +199,108 @@ export interface Ballot {
   ai_analysis?: IssueAnalysis | null;
 }
 
+export function VoteSplitRing({ pct }: { pct: number }) {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const r = 20;
+  const circ = 2 * Math.PI * r;
+  const dash = (clamped / 100) * circ;
+  return (
+    <div className="pm-ring-wrap icard-pct" title={`${clamped}% leading option share`}>
+      <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true" className="pm-ring-svg">
+        <circle cx="26" cy="26" r={r} fill="none" stroke="var(--bg-deep)" strokeWidth="4.5" />
+        <circle
+          cx="26"
+          cy="26"
+          r={r}
+          fill="none"
+          stroke="var(--for)"
+          strokeWidth="4.5"
+          strokeLinecap="round"
+          strokeDasharray={`${dash.toFixed(1)} ${circ.toFixed(1)}`}
+          transform="rotate(-90 26 26)"
+        />
+      </svg>
+      <div className="pm-ring-text">
+        <span className="big">{clamped}<span className="pct-sym">%</span></span>
+        <span className="lbl">lead</span>
+      </div>
+    </div>
+  );
+}
+
 export function BallotCard({
   ballot,
   userVote,
   onVote,
+  bookmarked = false,
+  onToggleBookmark,
+  deferred = false,
 }: {
   ballot: Ballot;
   userVote: { optionId: string; cohort: string } | null;
   onVote: (ballotId: string, optionId: string, cohort: string) => void;
+  bookmarked?: boolean;
+  onToggleBookmark?: (ballotId: string) => void;
+  deferred?: boolean;
 }) {
+  const router = useRouter();
   const totalVotes = ballot.options.reduce((sum, o) => sum + o.vote_count, 0);
   const [selectedCohort, setSelectedCohort] = React.useState<'global' | 'in_country' | 'displaced_diaspora'>('global');
 
   const cohortTotal = ballot.cohort_totals[selectedCohort] || 0;
+  const leadingPct =
+    totalVotes > 0
+      ? Math.round((Math.max(...ballot.options.map((o) => o.vote_count)) / totalVotes) * 100)
+      : 0;
 
   const topicImage = resolveTopicImage(ballot);
+  const regionMatch = ballot.title.match(/^([A-Za-z ]{2,14}):\s+/);
+  const regionBadge = regionMatch ? regionMatch[1].trim() : 'Global';
+
+  const handleTransitionOpen = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (typeof doc.startViewTransition === 'function' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      e.preventDefault();
+      doc.startViewTransition(() => {
+        router.push(`/issue/${ballot.id}`);
+      });
+    }
+  };
 
   return (
-    <article className="icard" style={{ cursor: 'default' }}>
-      <Media id={topicImage} cat={ballot.category}>
-        <div className="media-chips">
-          <span className="mchip"><Icon name="poll" size={13} stroke={2} />Priority Topic</span>
-          <span className="mchip"><Icon name={ballot.category} size={13} stroke={2} />{ballot.category}</span>
-        </div>
-        <div className="media-region">
-          <Icon name="global" size={18} stroke={1.9} />Global
-        </div>
-      </Media>
+    <article className={`icard pm-market-card${deferred ? ' pm-card-deferred' : ''}`} style={{ cursor: 'default' }}>
+      <div className="pm-card-media-strip">
+        <Media id={topicImage} cat={ballot.category} ratio="16 / 9">
+          <div className="media-chips">
+            <span className="mchip">{regionBadge}</span>
+            <span className="mchip"><Icon name={ballot.category} size={12} stroke={2} />{ballot.category}</span>
+          </div>
+          {onToggleBookmark && (
+            <button
+              type="button"
+              className={`pm-bookmark-btn${bookmarked ? ' active' : ''}`}
+              aria-pressed={bookmarked}
+              aria-label={bookmarked ? 'Remove saved topic' : 'Save topic'}
+              onClick={() => onToggleBookmark(ballot.id)}
+            >
+              {bookmarked ? '★' : '☆'}
+            </button>
+          )}
+        </Media>
+      </div>
 
-      <div className="icard-body">
-        <h3 className="icard-q"><Link href={`/issue/${ballot.id}`} className="icard-link">{ballot.title}</Link></h3>
-        {ballot.description && <p className="icard-desc">{ballot.description}</p>}
-
-        <div className="icard-pct">
-          <span className="big">{totalVotes > 0 ? Math.round(Math.max(...ballot.options.map((o) => o.vote_count)) / totalVotes * 100) : 0}<span className="pct-sym">%</span></span>
-          <span className="lbl">leading option</span>
+      <div className="icard-body pm-card-body">
+        <div className="pm-card-head">
+          <h3 className="icard-q">
+            <Link href={`/issue/${ballot.id}`} className="icard-link" onClick={handleTransitionOpen}>
+              {ballot.title}
+            </Link>
+          </h3>
+          <VoteSplitRing pct={leadingPct} />
         </div>
 
-        <div className="ballot-options">
+        <div className="ballot-options pm-ballot-options">
           {ballot.options.map((option) => {
             const count = option.cohort_counts?.[selectedCohort] ?? 0;
             const share = cohortTotal > 0 ? Math.round((count / cohortTotal) * 100) : 0;
@@ -257,39 +321,49 @@ export function BallotCard({
           })}
         </div>
 
-        <div className="cohort-selector">
+        <div className="cohort-selector pm-cohort-row">
           <label>
-            <Icon name="users" size={13} stroke={1.9} /> Perspective:
-            <select value={selectedCohort} onChange={(e) => setSelectedCohort(e.target.value as 'global' | 'in_country' | 'displaced_diaspora')}>
-              <option value="global">Global</option>
+            <Icon name="users" size={13} stroke={1.9} />
+            <span className="sr-only">Perspective</span>
+            <select
+              aria-label="Perspective"
+              value={selectedCohort}
+              onChange={(e) => setSelectedCohort(e.target.value as 'global' | 'in_country' | 'displaced_diaspora')}
+            >
+              <option value="global">Global ({cohortTotal})</option>
               <option value="in_country">In-Country</option>
-              <option value="displaced_diaspora">Displaced / Diaspora</option>
+              <option value="displaced_diaspora">Diaspora</option>
             </select>
           </label>
-          <span className="cohort-total">{cohortTotal} votes in this perspective</span>
-        </div>
-
-        <div className="icard-foot">
-          <span className="icard-voices"><Icon name="users" size={14} stroke={1.9} /><b>{fmt(totalVotes)}</b> total voices</span>
-          {ballot.closes_at && (
-            <span className="deadline">
-              <Icon name="clock" size={13} stroke={1.9} />Closes{' '}
-              {new Date(ballot.closes_at).toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                timeZone: 'UTC',
-              })}
-            </span>
-          )}
-          <Link href={`/issue/${ballot.id}`} className="icard-link" style={{ marginLeft: 'auto', fontSize: '0.82rem', fontWeight: 600 }}>
-            View details →
+          <span className="icard-voices"><b className="mono">{fmt(totalVotes)}</b> voices</span>
+          <Link href={`/issue/${ballot.id}`} className="icard-link pm-details-link" onClick={handleTransitionOpen}>
+            Details →
           </Link>
         </div>
       </div>
     </article>
   );
 }
+
+const PRIMARY_TOPBAR_LINKS = [
+  { href: '/news', label: 'News' },
+  { href: '/bills', label: 'Bills' },
+  { href: '/debates', label: 'Debates' },
+  { href: '/verify', label: 'Verify' },
+  { href: '/propose', label: 'Propose' },
+] as const;
+
+const MORE_TOPBAR_LINKS = [
+  { href: '/topics', label: '8-Country Topics' },
+  { href: '/legislature', label: 'Legislature' },
+  { href: '/coverage', label: 'Coverage' },
+  { href: '/minds', label: '2,000 Minds' },
+  { href: '/governance', label: '1P1V Governance' },
+  { href: '/enrol', label: 'Enrol HumanPass' },
+  { href: '/learn', label: 'Learn' },
+  { href: '/how-it-works', label: 'How UtP Works' },
+  { href: '/get-involved', label: 'Get involved' },
+] as const;
 
 const DESKTOP_NAV_LINKS = [
   { href: '/bills', label: 'Bills', icon: 'doc', section: 'Explore' },
@@ -301,6 +375,8 @@ const DESKTOP_NAV_LINKS = [
   { href: '/learn', label: 'Learn', icon: 'book', section: 'Civic Tools' },
   { href: '/verify', label: 'Verify', icon: 'shield', section: 'Civic Tools' },
   { href: '/propose', label: 'Propose', icon: 'bolt', section: 'Civic Tools' },
+  { href: '/governance', label: 'Governance', icon: 'gov', section: 'Civic Tools' },
+  { href: '/enrol', label: 'Enrol Pass', icon: 'users', section: 'Civic Tools' },
   { href: '/get-involved', label: 'Get involved', icon: 'spark', section: 'Civic Tools' },
 ] as const;
 
@@ -500,39 +576,73 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
         )
       : null;
 
+  const [navSearch, setNavSearch] = useState('');
+
+  const handleNavSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = navSearch.trim();
+    router.push(trimmed ? `/?q=${encodeURIComponent(trimmed)}` : '/');
+  };
+
   return (
     <>
+      <div className="scroll-progress" aria-hidden="true" />
       <header className="topbar">
         <div className="topbar-inner">
           <button type="button" className="brand" onClick={handleHome} aria-label="Uniting the People home">
-            <BrandMark size={36} />
+            <BrandMark size={34} />
             <div className="brand-name">
               <b>Uniting the People</b>
               <span>Make your voice heard</span>
             </div>
           </button>
 
-          {onQuery && (
-            <div className="searchbox">
-              <Icon name="search" size={16} stroke={2} />
-              <input 
-                value={query || ''} 
-                onChange={(e) => onQuery(e.target.value)} 
-                placeholder="Search issues, places, topics" 
-              />
-            </div>
-          )}
-
           <nav className="topbar-actions" aria-label="Primary navigation">
-            {DESKTOP_NAV_LINKS.map((item) => (
+            {PRIMARY_TOPBAR_LINKS.map((item) => (
               <Link key={item.href} href={item.href} className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>
                 {item.label}
               </Link>
             ))}
+            <details className="topbar-more">
+              <summary className="btn btn-quiet btn-sm">More ▾</summary>
+              <div className="topbar-more-menu">
+                {MORE_TOPBAR_LINKS.map((item) => (
+                  <Link key={item.href} href={item.href} className="topbar-more-link">
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            </details>
             {authenticated && <Link href="/account" className="btn btn-quiet btn-sm" style={{ textDecoration: 'none', color: 'inherit' }}>Account</Link>}
           </nav>
 
+          {onQuery ? (
+            <div className="searchbox topbar-search-center">
+              <Icon name="search" size={15} stroke={2} />
+              <input
+                value={query || ''}
+                onChange={(e) => onQuery(e.target.value)}
+                placeholder="Search topics, regions, legislation…"
+                aria-label="Search topics, regions, legislation"
+              />
+              <kbd className="search-kbd mono" aria-hidden="true">/</kbd>
+            </div>
+          ) : (
+            <form className="searchbox topbar-search-center" onSubmit={handleNavSearchSubmit} role="search">
+              <Icon name="search" size={15} stroke={2} />
+              <input
+                value={navSearch}
+                onChange={(e) => setNavSearch(e.target.value)}
+                placeholder="Search topics, regions, legislation…"
+                aria-label="Search site topics"
+              />
+            </form>
+          )}
+
           <div className="topbar-right-controls">
+            <Link href="/governance" className="btn btn-primary btn-sm topbar-cta-pill">
+              Governance ↗
+            </Link>
             {authenticated ? (
               <button type="button" className="btn btn-sm topbar-auth-btn" style={{ background: 'var(--for)', color: 'white', border: 'none' }} onClick={handleSignOut}>Sign Out</button>
             ) : (

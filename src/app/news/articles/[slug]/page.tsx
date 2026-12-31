@@ -2,29 +2,8 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPublishedEditorialArticleBySlug } from '@/lib/news/editorialStore';
-import { buildArticleJsonLd, buildSyndicationPackets } from '@/lib/news/syndication';
-
-// Local guards until Track A1 merges shared safeJsonLd/safeHref in src/lib/.
-function safeJsonLd(data: unknown): string {
-  return JSON.stringify(data)
-    .replaceAll('<', '\\u003c')
-    .replaceAll('>', '\\u003e')
-    .replaceAll('&', '\\u0026')
-    .replaceAll('\u2028', '\\u2028')
-    .replaceAll('\u2029', '\\u2029');
-}
-
-function safeHref(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return trimmed;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-}
+// Shared safeJsonLd & safeHref from Track A1 (@/lib/news/syndication).
+import { buildArticleJsonLd, buildSyndicationPackets, safeHref, safeJsonLd } from '@/lib/news/syndication';
 
 export const revalidate = 300;
 

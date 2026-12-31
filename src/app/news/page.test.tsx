@@ -97,4 +97,100 @@ describe('NewsFeedClient — Multipolar Wire', () => {
     expect(screen.queryByText(/Cross-Story Patterns/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /inspect full dossier/i })).toBeNull();
   });
+
+  it('renders Apple News magazine grid with event deduplication, filter-before-dedup lens visibility, and empty-filter cursor pagination', async () => {
+    const mkStory = (
+      idx: number,
+      eventId: string | null = null,
+      overrides: Partial<{
+        sourceId: string;
+        sourceName: string;
+        lens: 'left_independent' | 'right_independent';
+        isBlindspot: boolean;
+      }> = {},
+    ) => ({
+      id: `00000000-0000-4000-8000-${String(idx).padStart(12, '0')}`,
+      eventId,
+      url: `https://www.levernews.com/story-${idx}`,
+      title: `Independent Magazine Dispatch ${idx}`,
+      sourceId: overrides.sourceId ?? 'the-lever',
+      sourceName: overrides.sourceName ?? 'The Lever',
+      lens: overrides.lens ?? ('left_independent' as const),
+      topicSlug: 'usa-grid-datacenter-tariffs',
+      publishedAt: '2026-12-29T12:00:00.000Z',
+      updatedAt: '2026-12-29T12:30:00.000Z',
+      rawExcerpt: `Cited primary filing excerpt ${idx}.`,
+      thumbnailUrl: null,
+      commentCount: 4,
+      totalSources: eventId ? 3 : 1,
+      countsByLens: { left: 1, center: 1, right: 1, independent: 0 },
+      isBlindspot: overrides.isBlindspot ?? false,
+      outletsByLens: { left: [], center: [], right: [], independent: [] },
+      rawExcerptsByLens: { left: [], center: [], right: [], independent: [] },
+    });
+
+    const initialStories = [
+      mkStory(1, 'ev-shared'),
+      // Same eventId from a Conservative Independent outlet — hidden in All view by dedup,
+      // but MUST appear when filtering by Conservative Independent lens!
+      mkStory(2, 'ev-shared', {
+        sourceId: 'american-conservative',
+        sourceName: 'The American Conservative',
+        lens: 'right_independent',
+      }),
+      mkStory(3),
+      mkStory(4),
+      mkStory(5),
+      mkStory(6),
+      mkStory(7),
+    ];
+
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ stories: [mkStory(8, null, { isBlindspot: true })], nextCursor: null }),
+    })) as unknown as typeof fetch;
+
+    const { container } = render(
+      <NewsFeedClient
+        items={[]}
+        activeSourceCount={12}
+        failedSourceCount={0}
+        initialStories={initialStories}
+        initialNextCursor="2026-12-29T12:00:00.000Z|00000000-0000-4000-8000-000000000007"
+      />,
+    );
+
+    // Bold UtP News masthead + Top Stories + Row 1 (3 vertical) + Row 2 (2 horizontal split) + stream (1)
+    expect(screen.getByText('UtP News')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Top Stories' })).toBeTruthy();
+    expect(container.querySelectorAll('.an-card-vertical')).toHaveLength(3);
+    expect(container.querySelectorAll('.an-card-split')).toHaveLength(2);
+    expect(container.querySelectorAll('.an-card-compact')).toHaveLength(1);
+
+    // Event deduplication kept story 1 ("Compare 3 outlets") in All Perspectives view
+    expect(screen.getByText('Independent Magazine Dispatch 1')).toBeTruthy();
+    expect(screen.queryByText('Independent Magazine Dispatch 2')).toBeNull();
+    expect(screen.getByText('Compare 3 outlets')).toBeTruthy();
+
+    // Selecting Conservative Independent lens surfaces story 2 from the shared event
+    fireEvent.click(screen.getByRole('button', { name: /Conservative Independent/i }));
+    expect(screen.getByText('Independent Magazine Dispatch 2')).toBeTruthy();
+
+    // Switching to Blindspot view matches 0 loaded stories on page 1, YET keeps "Load next 20 stories" accessible
+    fireEvent.click(screen.getByRole('button', { name: /^Blindspot$/i }));
+    expect(screen.getByText(/No multi-outlet blindspot stories detected/i)).toBeTruthy();
+    const loadNextBtn = screen.getByRole('button', { name: 'Load next 20 stories' });
+    expect(loadNextBtn).toBeTruthy();
+
+    // Clicking "Load next 20 stories" from the empty filter state loads page 2's blindspot story
+    fireEvent.click(screen.getByRole('button', { name: /All Perspectives/i }));
+    fireEvent.click(loadNextBtn);
+    expect(await screen.findByText('Independent Magazine Dispatch 8')).toBeTruthy();
+
+    // Collapsible sidebar toggle
+    const sidebarBtn = screen.getByRole('button', { name: /Hide Sidebar/i });
+    fireEvent.click(sidebarBtn);
+    expect(container.querySelector('.an-shell.sidebar-collapsed')).not.toBeNull();
+  });
 });
