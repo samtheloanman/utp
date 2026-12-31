@@ -5,6 +5,8 @@ import {
   buildArticleJsonLd,
   buildSyndicationPackets,
   pushPostizDraft,
+  safeHref,
+  safeJsonLd,
   type PublishedEditorialArticle,
 } from './syndication';
 
@@ -120,5 +122,49 @@ describe('Syndication Feeds, JSON-LD, Press Pitch Packets & Human-Gated Postiz D
     expect((calledInit?.headers as Record<string, string>).Authorization).toBe('postiz-secret-key');
     const parsedPayload = JSON.parse(String(calledInit?.body));
     expect(parsedPayload.type).toBe('draft');
+  });
+
+  it.each(['javascript:alert(1)', ' JaVaScRiPt:alert(1)', 'java\nscript:alert(1)', 'data:text/html,x', '//x.org', '', 'nope'])(
+    'safeHref rejects %j',
+    (url) => expect(safeHref(url)).toBeNull(),
+  );
+
+  it('safeHref keeps http(s) links and safeJsonLd cannot close a script tag', () => {
+    expect(safeHref(' https://example.org/a?b=1 ')).toBe('https://example.org/a?b=1');
+    const value = { t: '</script><script>alert(1)</script> & more' };
+    expect(safeJsonLd(value)).not.toMatch(/[<>&]/);
+    expect(JSON.parse(safeJsonLd(value))).toEqual(value);
+  });
+
+  it('drops unsafe citation links from every output', () => {
+    const article = {
+      ...PUBLISHED_ARTICLE,
+      citedSources: [
+        { name: 'Bad', url: 'javascript:alert(1)' },
+        { name: 'A [b]', url: 'https://example.org/x_(y)' },
+      ],
+    };
+    const packets = buildSyndicationPackets(article);
+    const everything = [
+      JSON.stringify(packets),
+      buildSyndicationRssXml([article]),
+      JSON.stringify(buildSyndicationJsonFeed([article])),
+      JSON.stringify(buildArticleJsonLd(article)),
+    ].join();
+    expect(everything).not.toContain('javascript:');
+    expect(packets.mediumCanonicalMarkdown).toContain('- [A \\[b\\]](https://example.org/x_%28y%29)');
+  });
+
+  it('keeps blank lines between Markdown blocks', () => {
+    const md = buildSyndicationPackets(PUBLISHED_ARTICLE).mediumCanonicalMarkdown;
+    expect(md.split('\n').slice(0, 5)).toEqual([
+      `# ${PUBLISHED_ARTICLE.title}`,
+      '',
+      `_${PUBLISHED_ARTICLE.subtitle}_`,
+      '',
+      `> Summary: ${PUBLISHED_ARTICLE.finalSummary}`,
+    ]);
+    expect(md).toContain(`\n\n${PUBLISHED_ARTICLE.finalBody}\n\n## Key Takeaways\n\n- `);
+    expect(md).toContain('\n\n---\n\n*Originally');
   });
 });

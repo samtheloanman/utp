@@ -33,6 +33,33 @@ export interface SyndicationPackets {
   pressPitchText: string;
 }
 
+/** Returns a normalized http(s) URL, or null for anything else (javascript:, data:, relative, malformed). */
+export function safeHref(url: string): string | null {
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Serializes JSON for a <script> tag so that no value can close the tag. */
+export function safeJsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+}
+
+function linkableSources(article: PublishedEditorialArticle): CitedArticleSource[] {
+  return article.citedSources.flatMap((s) => {
+    const url = safeHref(s.url);
+    return url ? [{ ...s, url }] : [];
+  });
+}
+
+function markdownLink(label: string, url: string): string {
+  const text = label.replace(/[\\[\]]/g, '\\$&');
+  return `[${text}](${url.replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
+}
+
 function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -76,9 +103,10 @@ function renderArticleBodyHtml(article: PublishedEditorialArticle, canonicalUrl:
           .join('')}</ul>`
       : '';
 
+  const sources = linkableSources(article);
   const citations =
-    article.citedSources.length > 0
-      ? `<h3>Verified Multi-Perspective Sources</h3>\n<ul>${article.citedSources
+    sources.length > 0
+      ? `<h3>Sources Cited</h3>\n<ul>${sources
           .map((c) => `<li><a href="${escapeHtml(c.url)}" rel="noopener noreferrer">${escapeHtml(c.name)}</a></li>`)
           .join('')}</ul>`
       : '';
@@ -182,7 +210,7 @@ export function buildArticleJsonLd(
       name: 'Uniting the People',
       url: base,
     },
-    citation: article.citedSources.map((s) => ({
+    citation: linkableSources(article).map((s) => ({
       '@type': 'CreativeWork',
       name: s.name,
       url: s.url,
@@ -202,32 +230,32 @@ export function buildSyndicationPackets(
   const mdSolutions = article.correlatedSolutions
     .map((s) => `- **${s.title}:** ${s.mechanism}`)
     .join('\n');
-  const mdSources = article.citedSources.map((s) => `- [${s.name}](${s.url})`).join('\n');
+  const sources = linkableSources(article);
+  const mdSources = sources.map((s) => `- ${markdownLink(s.name, s.url)}`).join('\n');
 
   const mediumCanonicalMarkdown = [
     `# ${article.title}`,
-    article.subtitle ? `_${article.subtitle}_` : '',
+    ...(article.subtitle ? ['', `_${article.subtitle}_`] : []),
     '',
     `> Summary: ${article.finalSummary}`,
     '',
     article.finalBody.trim(),
-    mdTakeaways ? `\n## Key Takeaways\n${mdTakeaways}` : '',
-    mdSolutions ? `\n## Fact-Correlated Civic Solutions\n${mdSolutions}` : '',
-    mdSources ? `\n## Verified Sources Across Perspectives\n${mdSources}` : '',
+    ...(mdTakeaways ? [`\n## Key Takeaways\n\n${mdTakeaways}`] : []),
+    ...(mdSolutions ? [`\n## Fact-Correlated Civic Solutions\n\n${mdSolutions}`] : []),
+    ...(mdSources ? [`\n## Sources Cited\n\n${mdSources}`] : []),
     '',
     `---`,
+    '',
     `*Originally published by [Uniting the People](${canonicalUrl}) under Creative Commons CC-BY-4.0. Free to republish with canonical link.*`,
-  ]
-    .filter((line) => line !== '')
-    .join('\n');
+  ].join('\n');
 
-  const sourceListText = article.citedSources.map((s) => `${s.name} (${s.url})`).join('; ');
+  const sourceListText = sources.map((s) => `${s.name} (${s.url})`).join('; ');
   const pressPitchText = [
     `REPUBLICATION & SYNDICATION BRIEF (CC-BY-4.0 — Free for Independent Desks)`,
     `Headline: ${article.title}`,
     `Canonical URL & Full-Text Feed: ${canonicalUrl} | ${base}/news/feed.xml`,
     `Summary: ${article.finalSummary}`,
-    `Cross-Spectrum Verified Sources Cited: ${sourceListText || 'Primary filings'}`,
+    `Sources Cited: ${sourceListText || 'none listed'}`,
     `Note to Editors: Human-reviewed and spin-audited by the Uniting the People Editorial Desk. You may republish in full or excerpt under CC-BY-4.0 with attribution to ${canonicalUrl}.`,
   ].join('\n');
 

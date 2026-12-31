@@ -25,6 +25,9 @@ export interface NewsItem {
   thumbnailUrl?: string;
 }
 
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const MAX_FEED_BYTES = 2 * 1024 * 1024;
+
 export interface NewsFeedResult {
   items: NewsItem[];
   activeSourceCount: number;
@@ -116,7 +119,8 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
     if (items.length >= limit) break;
 
     const rawTitle = extractTag(block, 'title');
-    const videoId = extractTag(block, 'yt:videoId') || undefined;
+    const rawVideoId = extractTag(block, 'yt:videoId');
+    const videoId = YOUTUBE_ID_RE.test(rawVideoId) ? rawVideoId : undefined;
     const rawLink =
       rssBlocks.length > 0
         ? extractTag(block, 'link')
@@ -163,6 +167,23 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
   return items;
 }
 
+/** Reads at most maxBytes. Feeds list newest items first, so a cut feed still has the ones we use. */
+async function readCapped(res: Response, maxBytes = MAX_FEED_BYTES): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let remaining = maxBytes;
+  while (remaining > 0) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    text += decoder.decode(value.subarray(0, remaining), { stream: true });
+    remaining -= value.byteLength;
+  }
+  await reader.cancel();
+  return text;
+}
+
 export async function fetchIndependentNews(
   sources: NewsSource[] = getIndependentSources({ includePublicBroadcasters: true }),
   limitPerSource = 5,
@@ -171,13 +192,13 @@ export async function fetchIndependentNews(
     sources.map(async (source) => {
       const res = await fetch(source.feedUrl, {
         signal: AbortSignal.timeout(5500),
-        cache: 'no-store',
+        next: { revalidate: 600 },
         headers: { 'User-Agent': 'UnitingThePeople/1.0 (+https://unitingthepeople.org)' },
       });
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const xml = await res.text();
+      const xml = await readCapped(res);
       return parseFeedXml(xml, source, limitPerSource);
     }),
   );

@@ -1,6 +1,6 @@
 export type MediaVerificationMethod =
   | 'youtube_hq_frame'
-  | 'verified_editorial_media'
+  | 'source_media'
   | 'recreated_symbolic_composite';
 
 export interface SourceMediaVerification {
@@ -15,7 +15,6 @@ export interface CtrThumbnailInput {
   regionLabel?: string;
   category?: string;
   sourceName?: string;
-  factScore?: number;
   rawMediaUrl?: string | null;
 }
 
@@ -26,10 +25,9 @@ export interface CtrThumbnailSpec {
   badgeText: string;
   focalSymbol: string;
   accentHex: string;
-  mediaVerified: boolean;
-  verifiedMediaUrl: string | null;
-  verificationMethod: MediaVerificationMethod;
-  /** Strictly 3 visual elements: (1) Focal visual/frame, (2) 1-3 word hook, (3) Region/Fact pill. */
+  sourceMediaUrl: string | null;
+  mediaMethod: MediaVerificationMethod;
+  /** Strictly 3 visual elements: (1) Focal visual/frame, (2) 1-3 word hook, (3) Region pill. */
   elementCount: 3;
   mobileLegible168x94: true;
 }
@@ -106,15 +104,15 @@ export function verifySourceMediaRelevance(
       isRelevant: true,
       sanitizedUrl: normalized,
       method: 'youtube_hq_frame',
-      reason: `Verified YouTube broadcast frame for "${titleContext.slice(0, 48)}"`,
+      reason: `YouTube video frame for "${titleContext.slice(0, 48)}"`,
     };
   }
 
   return {
     isRelevant: true,
     sanitizedUrl: normalized,
-    method: 'verified_editorial_media',
-    reason: `Verified source editorial frame for "${titleContext.slice(0, 48)}"`,
+    method: 'source_media',
+    reason: `Source image for "${titleContext.slice(0, 48)}"`,
   };
 }
 
@@ -133,17 +131,15 @@ export function buildCtrThumbnailSpec(input: CtrThumbnailInput): CtrThumbnailSpe
   const matchedRule = HOOK_RULES.find((r) => r.re.test(input.title));
   const hookWords = matchedRule ? matchedRule.hook : deriveFallbackHook(input.title);
   const regionPart = (input.regionLabel || input.sourceName || 'GLOBAL').toUpperCase().slice(0, 22);
-  const scorePart = typeof input.factScore === 'number' ? ` · FACT ${input.factScore}` : '';
 
   return {
     fullTitle: input.title,
     hookWords,
-    badgeText: `${regionPart}${scorePart}`,
+    badgeText: regionPart,
     focalSymbol: matchedRule?.symbol ?? '◈',
     accentHex: matchedRule?.accent ?? '#6FD9EC',
-    mediaVerified: media.isRelevant,
-    verifiedMediaUrl: media.sanitizedUrl,
-    verificationMethod: media.method,
+    sourceMediaUrl: media.sanitizedUrl,
+    mediaMethod: media.method,
     elementCount: 3,
     mobileLegible168x94: true,
   };
@@ -155,8 +151,6 @@ export function buildRecreatedThumbnailUrl(input: CtrThumbnailInput): string {
   sp.set('hook', spec.hookWords);
   sp.set('region', (input.regionLabel || input.sourceName || 'Independent').slice(0, 26));
   if (input.category) sp.set('cat', input.category.slice(0, 24));
-  if (typeof input.factScore === 'number') sp.set('score', String(input.factScore));
-  if (spec.verifiedMediaUrl) sp.set('img', spec.verifiedMediaUrl);
-  sp.set('v', spec.mediaVerified ? 'verified' : 'recreated');
+  if (spec.sourceMediaUrl) sp.set('img', spec.sourceMediaUrl);
   return `/api/news/thumbnail?${sp.toString()}`;
 }

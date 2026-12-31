@@ -353,10 +353,10 @@ async function synthesizeBroadcastVoice(workDir, reel) {
   if (apiKey) {
     const voiceName = reel.voiceName || 'Kore';
     const prompt = `Read aloud as a seasoned, natural, authoritative broadcast news reporter in a studio newsroom — warm conversational cadence, crisp diction, clear pauses between points, zero robotic monotone: ${reel.narration}`;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent';
     const res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       signal: AbortSignal.timeout(90000),
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
@@ -436,14 +436,20 @@ async function synthesizeBroadcastVoice(workDir, reel) {
 
 async function buildScoreAndVoice(workDir, reel) {
   const { voiceWav, voiceDur } = await synthesizeBroadcastVoice(workDir, reel);
+  if (!Number.isFinite(voiceDur) || voiceDur <= 0) {
+    throw new Error(`Voice duration must be a positive number, got ${voiceDur}`);
+  }
   const durationSec = Math.max(32, Math.min(48, Math.ceil(voiceDur + 2.2)));
   const scoreWav = join(workDir, `${reel.id}-score.wav`);
   const mixedWav = join(workDir, `${reel.id}-mixed.wav`);
 
+  if (!Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new Error(`Audio duration must be a positive number, got ${durationSec}`);
+  }
   const py = `
-import math, wave, array
+import math, sys, wave, array
 SR = 48000
-dur = ${durationSec}
+dur = float(sys.argv[1])
 n = int(SR * dur)
 out = array.array('h')
 chords = [
@@ -473,13 +479,13 @@ for i in range(n):
   r = max(-0.92, min(0.92, (pad_r + bass + arp * pan + pulse + chime) * env))
   out.append(int(l * 32767))
   out.append(int(r * 32767))
-with wave.open(${JSON.stringify(scoreWav)}, 'wb') as w:
+with wave.open(sys.argv[2], 'wb') as w:
   w.setnchannels(2)
   w.setsampwidth(2)
   w.setframerate(SR)
   w.writeframes(out.tobytes())
 `;
-  runChecked('python3', ['-c', py]);
+  runChecked('python3', ['-c', py, String(durationSec), scoreWav]);
 
   if (voiceWav && existsSync(voiceWav)) {
     runChecked(FFMPEG, [

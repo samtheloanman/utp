@@ -1,37 +1,24 @@
 import type { NewsItem } from './rss';
-import type { EditorialLens, FundingModel, NewsSource } from './sources';
+import { EDITORIAL_LENS_LABELS, NEWS_SOURCES, type EditorialLens } from './sources';
 
-export type FactTier =
-  | 'verified_primary'
-  | 'fact_grounded'
-  | 'mixed_verify'
-  | 'unverified_abstain';
-
-export type RoutingGate = 'auto_eligible_for_dossier' | 'human_review_required';
-
-export interface SourceReliabilityEvaluation {
-  sourceId: string;
-  sourceName: string;
-  editorialLens: EditorialLens;
-  fundingModel: FundingModel;
-  charterCitation: string;
-  factScore: number;
-  factTier: FactTier;
-  kellyExpectedValue: number;
-  speculationDetected: boolean;
-  decisionTransport: 'rules+mcda' | 'rules+jev' | 'rules+kev';
+/** What we can state about a story without judging it: who published it, their disclosed lens, and the link. */
+export interface StoryProvenance {
+  outlet: string;
+  lens: EditorialLens | null;
+  lensLabel: string | null;
+  sourceUrl: string;
 }
 
-export interface ItemFactEvaluation {
-  itemId: string;
-  sourceId: string;
-  editorialLens: EditorialLens;
-  factScore: number;
-  factTier: FactTier;
-  kellyExpectedValue: number;
-  extractedCitations: string[];
-  speculationMarkers: string[];
-  routingGate: RoutingGate;
+const SOURCE_BY_ID = new Map(NEWS_SOURCES.map((s) => [s.id, s]));
+
+export function describeProvenance(item: NewsItem): StoryProvenance {
+  const lens = item.editorialLens ?? SOURCE_BY_ID.get(item.sourceId)?.editorialLens ?? null;
+  return {
+    outlet: item.sourceName,
+    lens,
+    lensLabel: lens ? EDITORIAL_LENS_LABELS[lens] : null,
+    sourceUrl: item.link,
+  };
 }
 
 export interface ClaimReviewMatch {
@@ -43,20 +30,6 @@ export interface ClaimReviewMatch {
   reviewDate: string | null;
 }
 
-const PRIMARY_CITATION_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
-  { label: 'bill', re: /\b(?:H\.?R\.?|S\.?|H\.?J\.?Res\.?|S\.?J\.?Res\.?|AB|SB|HB)\s*[-\s]?\d{1,5}\b/gi },
-  { label: 'gov_url', re: /https?:\/\/[a-z0-9.-]+\.(?:gov|mil|int|edu)\/[^\s)"']*/gi },
-  { label: 'agency_doc', re: /\b(?:GAO-\d{2}-\d+|FERC|FOIA|SEC\s+Form|Docket\s+No\.?|Roll\s+Call\s+\d+|Supreme\s+Court|Inspector\s+General|CBO|BLS|Census)\b/gi },
-  { label: 'quantitative', re: /(?:\$\d+(?:\.\d+)?\s*(?:million|billion|trillion|M|B)\b|\b\d+(?:\.\d+)?%\b|\b\d+(?:,\d{3})+\b|\b\d+\s*(?:GW|MW|FLOP)\b)/gi },
-];
-
-const SPECULATION_PATTERNS: ReadonlyArray<{ marker: string; re: RegExp }> = [
-  { marker: 'unconfirmed_rumor', re: /\b(?:unconfirmed\s+rumors?|rumored|whispers?\s+that|sources\s+whisper)\b/i },
-  { marker: 'anonymous_speculation', re: /\b(?:secret\s+insiders?|anonymous\s+insiders?\s+allegedly|might\s+possibly\s+happen)\b/i },
-  { marker: 'sensational_clickbait', re: /\b(?:SHOCKING|BOMBSHELL|DESTROYS|OBLITERATES|MASSIVE\s+COLLAPSE\s+SOON)\b/ },
-  { marker: 'excessive_punctuation', re: /\?!|\?\?+|!!+/ },
-];
-
 const SENSITIVE_PII_PATTERNS: ReadonlyArray<{ kind: string; re: RegExp }> = [
   { kind: 'ssn', re: /\b\d{3}-\d{2}-\d{4}\b/ },
   { kind: 'card', re: /\b(?:\d[ -]?){15,19}\b/ },
@@ -64,87 +37,6 @@ const SENSITIVE_PII_PATTERNS: ReadonlyArray<{ kind: string; re: RegExp }> = [
   { kind: 'private_key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { kind: 'bearer', re: /\bbearer\s+[A-Za-z0-9._-]{20,}/i },
 ];
-
-/**
- * Kelly Expected Value with asymmetric 2:1 penalty against unverified claims.
- * Returns a value in [-1, 1]; <= 0 forces abstention / human verification.
- */
-export function computeKellyExpectedValue(probabilityVerifiable: number, falsePositivePenalty = 2): number {
-  const p = Math.min(1, Math.max(0, probabilityVerifiable));
-  const raw = p - (1 - p) * falsePositivePenalty;
-  return Number(Math.max(-1, Math.min(1, raw)).toFixed(4));
-}
-
-function classifyFactTier(score: number, kev: number, speculationCount: number): FactTier {
-  if (speculationCount >= 2 || kev <= 0 || score < 50) return 'unverified_abstain';
-  if (score >= 82 && speculationCount === 0) return 'verified_primary';
-  if (score >= 65 && speculationCount === 0) return 'fact_grounded';
-  return 'mixed_verify';
-}
-
-export function evaluateSourceReliability(source: NewsSource): SourceReliabilityEvaluation {
-  let score = 40;
-  if (source.hasCorrectionPolicy) score += 20;
-  if (source.hasOwnershipDisclosure) score += 20;
-  if (source.primaryEvidenceFocus) score += 15;
-  if (source.fundingModel === 'nonprofit_independent' || source.fundingModel === 'subscriber_independent') {
-    score += 5;
-  }
-  const clamped = Math.min(100, Math.max(0, score));
-  const kev = computeKellyExpectedValue(clamped / 100, 1.4);
-  return {
-    sourceId: source.id,
-    sourceName: source.name,
-    editorialLens: source.editorialLens,
-    fundingModel: source.fundingModel,
-    charterCitation: `${source.siteUrl} — ${source.charterSummary}`,
-    factScore: clamped,
-    factTier: classifyFactTier(clamped, kev, 0),
-    kellyExpectedValue: kev,
-    speculationDetected: false,
-    decisionTransport: 'rules+mcda',
-  };
-}
-
-export function evaluateNewsItemFactuality(item: NewsItem, source: NewsSource): ItemFactEvaluation {
-  const base = evaluateSourceReliability(source);
-  const text = `${item.title} ${item.summary}`;
-
-  const extractedCitations: string[] = [];
-  for (const { re } of PRIMARY_CITATION_PATTERNS) {
-    const matches = text.match(re) ?? [];
-    for (const m of matches) {
-      const clean = m.trim();
-      if (clean && !extractedCitations.includes(clean)) extractedCitations.push(clean);
-    }
-  }
-
-  const speculationMarkers: string[] = [];
-  for (const { marker, re } of SPECULATION_PATTERNS) {
-    if (re.test(text)) speculationMarkers.push(marker);
-  }
-
-  const evidenceBonus = Math.min(25, extractedCitations.length * 9);
-  const speculationPenalty = speculationMarkers.length * 28;
-  const rawScore = Math.round(base.factScore * 0.78 + evidenceBonus - speculationPenalty);
-  const factScore = Math.min(100, Math.max(0, rawScore));
-  const kev = computeKellyExpectedValue(factScore / 100, 1.6);
-  const factTier = classifyFactTier(factScore, kev, speculationMarkers.length);
-
-  return {
-    itemId: item.id,
-    sourceId: source.id,
-    editorialLens: source.editorialLens,
-    factScore,
-    factTier,
-    kellyExpectedValue: kev,
-    extractedCitations,
-    speculationMarkers,
-    routingGate: factTier === 'unverified_abstain' || factTier === 'mixed_verify'
-      ? 'human_review_required'
-      : 'auto_eligible_for_dossier',
-  };
-}
 
 export interface JevQuestionMap {
   cites_primary_record: { type: 'noul'; instructions: string };

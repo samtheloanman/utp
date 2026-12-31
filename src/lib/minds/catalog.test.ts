@@ -3,6 +3,7 @@ import {
   getAllMinds,
   getMindBySlug,
   searchMinds,
+  buildMindAvatarSvg,
   FEATURED_BIOGRAPHY_SHORTS,
   MIND_DOMAINS,
 } from './catalog';
@@ -49,6 +50,13 @@ describe('2,000-Minds Catalog & Avatar Registry', () => {
     }
   });
 
+  it('escapes names placed in the avatar SVG', () => {
+    const mind = { ...getMindBySlug('nikola-tesla')!, name: '"><script>x</script> &Co' };
+    const svg = buildMindAvatarSvg(mind);
+    expect(svg).not.toContain('<script>');
+    expect(svg).toContain('aria-label="&quot;&gt;&lt;script&gt;x&lt;/script&gt; &amp;Co"');
+  });
+
   it('filters minds by era, domain, and search query', () => {
     const physics = searchMinds({ era: 'historical_1000', domain: 'Physics & Cosmology', query: 'Tesla' });
     expect(physics.some((m) => m.slug === 'nikola-tesla')).toBe(true);
@@ -59,7 +67,7 @@ describe('2,000-Minds Catalog & Avatar Registry', () => {
 });
 
 describe('Cited Multi-Mind AI Debate Engine', () => {
-  it('generates a neutral, cited multi-round exchange with correlated common ground and explicit non-endorsement notice', () => {
+  it('names each person’s published work and never writes an argument for them', () => {
     const topic = DEBATE_TOPICS[0];
     const result = simulateCitedDebate({
       topicId: topic.id,
@@ -67,13 +75,15 @@ describe('Cited Multi-Mind AI Debate Engine', () => {
     });
 
     expect(result.participants).toHaveLength(3);
-    expect(result.rounds.length).toBeGreaterThanOrEqual(2);
-    expect(result.correlatedCommonGround.length).toBeGreaterThan(20);
+    expect(result.rounds).toHaveLength(1);
+    expect(result.correlatedCommonGround).toMatch(/^None stated/);
     expect(result.disclosure).toContain('AI Simulation Grounded in Published Works');
     for (const round of result.rounds) {
       for (const turn of round.turns) {
         expect(turn.citedWork.length).toBeGreaterThan(5);
-        expect(turn.argument.length).toBeGreaterThan(30);
+        expect(turn.argument).toBe(
+          `No sourced position from ${turn.mindName} on this question is on file. Published work on record: ${turn.citedWork}.`,
+        );
       }
     }
   });

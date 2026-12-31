@@ -11,6 +11,8 @@ export function rpcErrorResponse(error: { code?: string; message?: string }, con
       return NextResponse.json({ message: 'Not allowed' }, { status: 403 });
     case 'P0002':
       return NextResponse.json({ message: 'Not found' }, { status: 404 });
+    case '55000':
+      return NextResponse.json({ message: 'This item has already moved past that step' }, { status: 409 });
     case '54000':
       return NextResponse.json({ message: 'You are doing that too often. Try again later.' }, { status: 429 });
     case '22023':

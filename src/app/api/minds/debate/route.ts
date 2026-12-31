@@ -8,12 +8,17 @@ interface DebateRequestBody {
 }
 
 export async function POST(req: NextRequest) {
-  let body: DebateRequestBody;
+  let parsed: unknown;
   try {
-    body = ((await req.json()) ?? {}) as DebateRequestBody;
+    parsed = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
   }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return NextResponse.json({ error: 'Request body must be a JSON object' }, { status: 400 });
+  }
+  const body: DebateRequestBody = parsed;
 
   if (!Array.isArray(body.mindSlugs) || body.mindSlugs.length < 2 || body.mindSlugs.length > 4) {
     return NextResponse.json(

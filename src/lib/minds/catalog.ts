@@ -171,6 +171,15 @@ export function searchMinds(filter: MindSearchFilter = {}): MindProfile[] {
   return matches;
 }
 
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 export function buildMindAvatarSvg(mind: MindProfile): string {
   const initials = mind.name
     .replace(/\([^)]*\)/g, '')
@@ -194,7 +203,7 @@ export function buildMindAvatarSvg(mind: MindProfile): string {
   const [bgA, bgB, accent] = palettes[hash % palettes.length];
   const eraBadge = mind.era === 'historical_1000' ? 'H' : 'C';
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="${mind.name}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="${escapeXml(mind.name)}">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="${bgA}" />
@@ -205,7 +214,7 @@ export function buildMindAvatarSvg(mind: MindProfile): string {
   <circle cx="80" cy="80" r="72" fill="none" stroke="${accent}" stroke-opacity="0.42" stroke-width="2" />
   <circle cx="80" cy="64" r="24" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.5" />
   <path d="M38 134 C46 104, 114 104, 122 134" fill="${accent}" fill-opacity="0.15" stroke="${accent}" stroke-opacity="0.45" stroke-width="1.5" />
-  <text x="80" y="91" text-anchor="middle" font-family="Schibsted Grotesk, system-ui, sans-serif" font-weight="800" font-size="38" fill="#FFFFFF" letter-spacing="-1">${initials}</text>
+  <text x="80" y="91" text-anchor="middle" font-family="Schibsted Grotesk, system-ui, sans-serif" font-weight="800" font-size="38" fill="#FFFFFF" letter-spacing="-1">${escapeXml(initials)}</text>
   <circle cx="128" cy="32" r="14" fill="#082A33" stroke="${accent}" stroke-width="1.5" />
   <text x="128" y="37" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700" font-size="12" fill="${accent}">${eraBadge}</text>
 </svg>`;
