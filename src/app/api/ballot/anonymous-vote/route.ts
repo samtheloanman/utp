@@ -11,6 +11,7 @@ import {
   parseAnonymousVoteInput,
 } from '@/lib/votes/anonymousOpinion';
 import {
+  checkAnonymousChoice,
   createPublicReadClient,
   createServiceRoleClient,
   fetchAnonymousTallies,
@@ -158,6 +159,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Anonymous voting is temporarily unavailable' }, { status: 503 });
   }
 
+  const checked = await checkAnonymousChoice(db, input.ballotKey, input.choice);
+  if ('denied' in checked) return checked.denied;
+  const { choice } = checked;
+
   const saltResult = await resolveOpenBallotSalt(db, input.ballotKey);
   if (saltResult.status === 'closed') {
     return NextResponse.json({ error: 'Ballot is closed to anonymous opinion votes' }, { status: 410 });
@@ -176,7 +181,7 @@ export async function POST(req: NextRequest) {
   const { error: insertErr } = await db.from('anonymous_opinion_votes').insert({
     ballot_key: input.ballotKey,
     voter_hash: voterHash,
-    choice: input.choice,
+    choice,
   });
 
   if (insertErr) {
@@ -199,8 +204,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ballotKey: input.ballotKey,
-        choice: input.choice,
-        counts: { [input.choice]: 1 },
+        choice,
+        counts: { [choice]: 1 },
         total: 1,
         label: ANONYMOUS_OPINION_LABEL,
       },
@@ -212,7 +217,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json(
     {
       ballotKey: tally.ballotKey,
-      choice: input.choice,
+      choice,
       counts: tally.counts,
       total: tally.total,
       label: tally.label,

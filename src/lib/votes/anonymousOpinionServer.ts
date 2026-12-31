@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireUser } from '@/lib/supabaseAuth/requireUser';
 import { createUserScopedClient } from '@/lib/supabaseAuth/userClient';
+import { ISSUES } from '@/lib/data';
+import { UUID_RE } from '@/lib/api/social';
 import { ANONYMOUS_OPINION_LABEL, parseAnonymousBallotKey } from '@/lib/votes/anonymousOpinion';
 
 export interface AnonymousTally {
@@ -78,6 +80,49 @@ export async function fetchAnonymousTallies(
   }
   const rows = Array.isArray(data) ? (data as TallyRow[]) : [];
   return { ok: true, tallies: buildTalliesMap(keys, rows) };
+}
+
+const SAMPLE_ISSUE_CHOICES = ['for', 'against', 'unsure'];
+
+interface BallotRow {
+  status: string;
+  opens_at: string;
+  closes_at: string | null;
+  civic_proposal_options: Array<{ option_key: string }>;
+}
+
+/**
+ * Checks that the ballot exists, is open now and offers the choice.
+ * Returns the choice as the ballot spells it, or the response to send.
+ */
+export async function checkAnonymousChoice(
+  db: SupabaseClient,
+  ballotKey: string,
+  choice: string,
+): Promise<{ choice: string } | { denied: NextResponse }> {
+  const deny = (error: string, status: number) => ({ denied: NextResponse.json({ error }, { status }) });
+  let options = SAMPLE_ISSUE_CHOICES;
+  if (!ISSUES.some((issue) => issue.id === ballotKey)) {
+    if (!UUID_RE.test(ballotKey)) return deny('Ballot not found', 404);
+    const { data, error } = await db
+      .from('civic_proposals')
+      .select('status, opens_at, closes_at, civic_proposal_options(option_key)')
+      .eq('id', ballotKey)
+      .maybeSingle<BallotRow>();
+    if (error) {
+      console.error('anonymous ballot lookup failed', { ballotKey, code: error.code });
+      return deny('Internal Server Error', 500);
+    }
+    if (!data) return deny('Ballot not found', 404);
+    const now = Date.now();
+    const ended = data.closes_at !== null && Date.parse(data.closes_at) <= now;
+    if (data.status !== 'active' || ended || Date.parse(data.opens_at) > now) {
+      return deny('Ballot is closed to anonymous opinion votes', 410);
+    }
+    options = data.civic_proposal_options.map((o) => o.option_key);
+  }
+  const match = options.find((key) => key.toLowerCase() === choice);
+  return match ? { choice: match } : deny('That choice is not on this ballot', 400);
 }
 
 function hasValidCronSecret(req: NextRequest): boolean {

@@ -45,13 +45,14 @@ describe('anonymousOpinion crypto & validation', () => {
       expect(extractClientIp(new Headers({ 'x-forwarded-for': 'unknown, garbage' }))).toBeNull();
     });
 
-    it('extracts client IP prioritizing cf-connecting-ip, x-forwarded-for first hop, then x-real-ip', () => {
+    it('extracts client IP from x-forwarded-for first hop, then x-real-ip, and never from cf-connecting-ip', () => {
       const cf = new Headers({
         'cf-connecting-ip': '198.51.100.7',
         'x-forwarded-for': '203.0.113.1, 10.0.0.1',
         'x-real-ip': '192.0.2.5',
       });
-      expect(extractClientIp(cf)).toBe('198.51.100.7');
+      expect(extractClientIp(cf)).toBe('203.0.113.1');
+      expect(extractClientIp(new Headers({ 'cf-connecting-ip': '198.51.100.7' }))).toBeNull();
 
       const xff = new Headers({
         'x-forwarded-for': ' 203.0.113.1 , 10.0.0.1 ',

@@ -103,10 +103,12 @@ export function normalizeIpAddress(raw: string | null | undefined): string | nul
   return null;
 }
 
-/** Extract and normalize the caller IP from standard proxy headers. */
+/**
+ * Extract and normalize the caller IP. Vercel sets these two headers itself and
+ * discards what the client sent. Other headers, such as cf-connecting-ip, can be forged.
+ */
 export function extractClientIp(headers: Headers): string | null {
   const candidates: Array<string | null> = [
-    headers.get('cf-connecting-ip'),
     headers.get('x-forwarded-for')?.split(',')[0] ?? null,
     headers.get('x-real-ip'),
   ];

@@ -12,6 +12,12 @@ vi.mock('@/lib/supabaseAuth/userClient', () => ({
   createUserScopedClient: vi.fn(() => ({ rpc: userRpc })),
 }));
 
+vi.mock('@/lib/data', () => ({
+  ISSUES: ['housing-1', 'ballot-a', 'ballot-b', 'ballot-close-test', 'log-privacy-ballot']
+    .concat(Array.from({ length: 12 }, (_, i) => `rate-${i}`))
+    .map((id) => ({ id })),
+}));
+
 interface SaltRow {
   ballot_key: string;
   salt_hex: string | null;
@@ -24,6 +30,7 @@ interface VoteRow {
   choice: string;
 }
 
+let proposal: Record<string, unknown> | null;
 let saltsStore: Map<string, SaltRow>;
 let votesStore: VoteRow[];
 let insertedPayloads: Array<Record<string, unknown>>;
@@ -33,6 +40,9 @@ function createMockDb() {
   return {
     from(table: string) {
       queriedTables.push(table);
+      if (table === 'civic_proposals') {
+        return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: proposal, error: null }) }) }) };
+      }
       if (table === 'anonymous_opinion_salts') {
         return {
           select() {
@@ -130,6 +140,7 @@ describe('/api/ballot/anonymous-vote', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     resetAnonymousRateLimitForTests();
+    proposal = null;
     saltsStore = new Map();
     votesStore = [];
     insertedPayloads = [];
@@ -149,7 +160,7 @@ describe('/api/ballot/anonymous-vote', () => {
   it('rejects bots and firewall rate-limited callers before touching the DB', async () => {
     guardRequest.mockResolvedValue(Response.json({ message: 'Access denied' }, { status: 403 }));
     const { POST } = await loadRoute();
-    const res = await POST(postReq({ ballotKey: 'housing-1', choice: 'yes' }) as never);
+    const res = await POST(postReq({ ballotKey: 'housing-1', choice: 'for' }) as never);
     expect(res.status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
   });
@@ -159,7 +170,7 @@ describe('/api/ballot/anonymous-vote', () => {
     const req = new Request('http://localhost/api/ballot/anonymous-vote', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ballotKey: 'housing-1', choice: 'yes' }),
+      body: JSON.stringify({ ballotKey: 'housing-1', choice: 'for' }),
     });
     const res = await POST(req as never);
     expect(res.status).toBe(400);
@@ -170,9 +181,9 @@ describe('/api/ballot/anonymous-vote', () => {
     const { POST } = await loadRoute();
     for (const bad of [
       '{not-json',
-      { ballotKey: '', choice: 'yes' },
+      { ballotKey: '', choice: 'for' },
       { ballotKey: 'housing-1', choice: '' },
-      { ballotKey: 'housing-1', choice: 'yes', rawIp: '1.2.3.4' },
+      { ballotKey: 'housing-1', choice: 'for', rawIp: '1.2.3.4' },
     ]) {
       const res = await POST(postReq(bad) as never);
       expect(res.status).toBe(400);
@@ -184,13 +195,13 @@ describe('/api/ballot/anonymous-vote', () => {
     const { POST, GET } = await loadRoute();
     const rawIp = '203.0.113.55';
 
-    const first = await POST(postReq({ ballotKey: 'ballot-a', choice: 'yes' }, { 'x-forwarded-for': rawIp }) as never);
+    const first = await POST(postReq({ ballotKey: 'ballot-a', choice: 'for' }, { 'x-forwarded-for': rawIp }) as never);
     expect(first.status).toBe(201);
     const firstJson = await first.json();
     expect(firstJson).toEqual({
       ballotKey: 'ballot-a',
-      choice: 'yes',
-      counts: { yes: 1 },
+      choice: 'for',
+      counts: { for: 1 },
       total: 1,
       label: 'Anonymous opinion (non-binding, unrewarded)',
     });
@@ -203,7 +214,7 @@ describe('/api/ballot/anonymous-vote', () => {
     expect(queriedTables).not.toContain('civic_proposal_options');
 
     // Repeat from same IP on same ballot -> 409 Conflict.
-    const repeat = await POST(postReq({ ballotKey: 'ballot-a', choice: 'no' }, { 'x-forwarded-for': rawIp }) as never);
+    const repeat = await POST(postReq({ ballotKey: 'ballot-a', choice: 'against' }, { 'x-forwarded-for': rawIp }) as never);
     expect(repeat.status).toBe(409);
     expect(await repeat.json()).toEqual({
       error: 'Already voted on this opinion ballot from this network',
@@ -211,7 +222,7 @@ describe('/api/ballot/anonymous-vote', () => {
 
     // Same IP on a DIFFERENT ballot -> distinct per-ballot salt -> distinct voter_hash -> 201!
     const otherBallot = await POST(
-      postReq({ ballotKey: 'ballot-b', choice: 'no' }, { 'x-forwarded-for': rawIp }) as never,
+      postReq({ ballotKey: 'ballot-b', choice: 'against' }, { 'x-forwarded-for': rawIp }) as never,
     );
     expect(otherBallot.status).toBe(201);
     expect(votesStore[0].voter_hash).not.toBe(votesStore[1].voter_hash);
@@ -221,7 +232,7 @@ describe('/api/ballot/anonymous-vote', () => {
     expect(getSingle.status).toBe(200);
     expect(await getSingle.json()).toEqual({
       ballotKey: 'ballot-a',
-      counts: { yes: 1 },
+      counts: { for: 1 },
       total: 1,
       label: 'Anonymous opinion (non-binding, unrewarded)',
     });
@@ -232,8 +243,40 @@ describe('/api/ballot/anonymous-vote', () => {
     expect(getBatch.status).toBe(200);
     const batchJson = await getBatch.json();
     expect(batchJson.tallies['ballot-a'].total).toBe(1);
-    expect(batchJson.tallies['ballot-b'].counts).toEqual({ no: 1 });
+    expect(batchJson.tallies['ballot-b'].counts).toEqual({ against: 1 });
     expect(batchJson.tallies['ballot-c'].total).toBe(0);
+  });
+
+  it('accepts only an open ballot that exists and a choice it offers', async () => {
+    const { POST } = await loadRoute();
+    const ballotKey = '550e8400-e29b-41d4-a716-446655440000';
+    const open = {
+      status: 'active',
+      opens_at: '2020-01-01T00:00:00Z',
+      closes_at: null,
+      civic_proposal_options: [{ option_key: 'Option_A' }],
+    };
+    const cast = async (key: string, choice: string) => (await POST(postReq({ ballotKey: key, choice }) as never)).status;
+
+    expect(await cast('no-such-ballot', 'for')).toBe(404);
+    expect(await cast(ballotKey, 'option_a')).toBe(404);
+    proposal = { ...open, closes_at: '2020-01-02T00:00:00Z' };
+    expect(await cast(ballotKey, 'option_a')).toBe(410);
+    proposal = { ...open, status: 'closed' };
+    expect(await cast(ballotKey, 'option_a')).toBe(410);
+    proposal = open;
+    expect(await cast(ballotKey, 'made_up')).toBe(400);
+    expect(saltsStore.size).toBe(0);
+    expect(await cast(ballotKey, 'option_a')).toBe(201);
+    expect(votesStore.map((v) => v.choice)).toEqual(['Option_A']);
+  });
+
+  it('ignores a forged cf-connecting-ip header when spotting a repeat vote', async () => {
+    const { POST } = await loadRoute();
+    const cast = (ip: string) =>
+      POST(postReq({ ballotKey: 'ballot-a', choice: 'for' }, { 'cf-connecting-ip': ip }) as never);
+    expect((await cast('198.51.100.1')).status).toBe(201);
+    expect((await cast('198.51.100.2')).status).toBe(409);
   });
 
   it('destroys per-ballot salt on close (DELETE) and rejects subsequent anonymous votes with 410 while keeping tallies', async () => {
@@ -288,11 +331,11 @@ describe('/api/ballot/anonymous-vote', () => {
     const { POST } = await loadRoute();
     const ip = '198.51.100.200';
     for (let i = 0; i < 10; i++) {
-      const res = await POST(postReq({ ballotKey: `rate-${i}`, choice: 'yes' }, { 'x-forwarded-for': ip }) as never);
+      const res = await POST(postReq({ ballotKey: `rate-${i}`, choice: 'for' }, { 'x-forwarded-for': ip }) as never);
       expect(res.status).toBe(201);
     }
     const callsBefore = createClient.mock.calls.length;
-    const limited = await POST(postReq({ ballotKey: 'rate-11', choice: 'yes' }, { 'x-forwarded-for': ip }) as never);
+    const limited = await POST(postReq({ ballotKey: 'rate-11', choice: 'for' }, { 'x-forwarded-for': ip }) as never);
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBeTruthy();
     expect(createClient.mock.calls.length).toBe(callsBefore);
@@ -324,7 +367,7 @@ describe('/api/ballot/anonymous-vote', () => {
     }) as never);
 
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await POST(postReq({ ballotKey, choice: 'yes' }, { 'x-forwarded-for': rawIp }) as never);
+    const res = await POST(postReq({ ballotKey, choice: 'for' }, { 'x-forwarded-for': rawIp }) as never);
     expect(res.status).toBe(500);
     const serializedLogs = JSON.stringify(errSpy.mock.calls);
     expect(serializedLogs).not.toContain(rawIp);
