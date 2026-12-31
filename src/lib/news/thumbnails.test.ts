@@ -19,7 +19,7 @@ describe('Podcast-CTR Thumbnail Recreation & Source-Media Relevance Verifier', (
       'FERC Grid Transmission Upgrade Filings',
     );
     expect(rssPhoto.isRelevant).toBe(true);
-    expect(rssPhoto.method).toBe('verified_editorial_media');
+    expect(rssPhoto.method).toBe('source_media');
 
     for (const junk of [
       'https://pixel.quantserve.com/pixel/p-123.gif',
@@ -39,7 +39,6 @@ describe('Podcast-CTR Thumbnail Recreation & Source-Media Relevance Verifier', (
       regionLabel: 'USA',
       category: 'Economy',
       sourceName: 'The Lever',
-      factScore: 89,
       rawMediaUrl: 'https://www.levernews.com/content/images/2026/12/substation-ohio.jpg',
     });
 
@@ -49,18 +48,19 @@ describe('Podcast-CTR Thumbnail Recreation & Source-Media Relevance Verifier', (
     expect(spec.hookWords.toLowerCase()).not.toBe(spec.fullTitle.toLowerCase());
     expect(spec.elementCount).toBe(3);
     expect(spec.mobileLegible168x94).toBe(true);
-    expect(spec.mediaVerified).toBe(true);
+    expect(spec.sourceMediaUrl).toContain('levernews.com');
+    expect(spec.badgeText).toBe('USA');
 
     const url = buildRecreatedThumbnailUrl({
       title: spec.fullTitle,
       regionLabel: 'USA',
       category: 'Economy',
       sourceName: 'The Lever',
-      factScore: 89,
       rawMediaUrl: 'https://www.levernews.com/content/images/2026/12/substation-ohio.jpg',
     });
     expect(url.startsWith('/api/news/thumbnail?')).toBe(true);
     expect(url).toContain('hook=');
     expect(url).toContain('region=USA');
+    expect(url).not.toMatch(/score=|verified/);
   });
 });

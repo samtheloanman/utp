@@ -8,15 +8,12 @@ export const runtime = 'nodejs';
 const WIDTH = 1280;
 const HEIGHT = 720;
 
-/**
- * GET /api/news/thumbnail
- * Recreates a 1280x720 (16:9) high-CTR podcast/investigative thumbnail obeying:
- *   1. Information-Split Rule: massive 1-3 word visual hook (never repeats full headline)
- *   2. 3-Element Rule: (1) Focal verified source frame / regional emblem, (2) Bold hook, (3) Region/Fact badge
- *   3. 168x94px mobile legibility & dark civic-teal chiaroscuro contrast (DESIGN.md §2 dark photo-badge ramp #0C617A -> #06323E)
- */
 const ALLOWED_THUMBNAIL_HOSTS = new Set([
   'i.ytimg.com',
+  'i1.ytimg.com',
+  'i2.ytimg.com',
+  'i3.ytimg.com',
+  'i4.ytimg.com',
   'img.youtube.com',
   'upload.wikimedia.org',
   'images.unsplash.com',
@@ -34,19 +31,15 @@ function allowPublicMediaUrl(url: string | null): string | null {
   }
 }
 
-export async function GET(req: NextRequest) {
-  const sp = new URL(req.url).searchParams;
-  const rawHook = (sp.get('hook') ?? 'PRIMARY RECORD').trim().toUpperCase().slice(0, 28);
-  const hookWords = rawHook.split(/\s+/).slice(0, 3).join(' ') || 'PRIMARY RECORD';
-  const region = (sp.get('region') ?? 'GLOBAL DESK').trim().toUpperCase().slice(0, 26);
-  const category = (sp.get('cat') ?? 'EVIDENCE').trim().toUpperCase().slice(0, 22);
-  const score = sp.get('score');
-  const rawImg = sp.get('img');
+interface ThumbnailText {
+  hookWords: string;
+  region: string;
+  category: string;
+}
 
-  const verified = verifySourceMediaRelevance(rawImg, hookWords);
-  const safeRemoteUrl = allowPublicMediaUrl(verified.sanitizedUrl);
-
-  return new ImageResponse(
+/** Draws the card to bytes, so a failed remote image throws here and not halfway through the response. */
+async function drawThumbnail({ hookWords, region, category }: ThumbnailText, imageUrl: string | null): Promise<ArrayBuffer> {
+  const image = new ImageResponse(
     (
       <div
         style={{
@@ -63,7 +56,7 @@ export async function GET(req: NextRequest) {
           overflow: 'hidden',
         }}
       >
-        {/* Left 56%: Element 1 (Region/Fact Badge) + Element 2 (Massive 1-3 Word Hook legible at 168x94px) */}
+        {/* Left 56%: Element 1 (Region Badge) + Element 2 (Massive 1-3 Word Hook legible at 168x94px) */}
         <div
           style={{
             width: '58%',
@@ -99,7 +92,7 @@ export async function GET(req: NextRequest) {
                 letterSpacing: '0.05em',
               }}
             >
-              {score ? `${category} · FACT ${score}` : category}
+              {category}
             </div>
           </div>
 
@@ -130,8 +123,6 @@ export async function GET(req: NextRequest) {
             }}
           >
             <span>UNITING THE PEOPLE</span>
-            <span>·</span>
-            <span>{verified.isRelevant ? 'VERIFIED SOURCE FRAME' : 'RECREATED EVIDENCE BRIEF'}</span>
           </div>
         </div>
 
@@ -161,10 +152,10 @@ export async function GET(req: NextRequest) {
               position: 'relative',
             }}
           >
-            {verified.isRelevant && safeRemoteUrl ? (
+            {imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={safeRemoteUrl}
+                src={imageUrl}
                 alt=""
                 width={460}
                 height={620}
@@ -223,9 +214,48 @@ export async function GET(req: NextRequest) {
     {
       width: WIDTH,
       height: HEIGHT,
-      headers: {
-        'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
-      },
     },
   );
+  return image.arrayBuffer();
+}
+
+async function drawWithFallback(text: ThumbnailText, imageUrl: string | null): Promise<ArrayBuffer> {
+  try {
+    return await drawThumbnail(text, imageUrl);
+  } catch (error) {
+    if (!imageUrl) throw error;
+    console.error('thumbnail source image failed; drawing without it', { error: String(error) });
+    return drawThumbnail(text, null);
+  }
+}
+
+/**
+ * GET /api/news/thumbnail
+ * Recreates a 1280x720 (16:9) high-CTR podcast/investigative thumbnail obeying:
+ *   1. Information-Split Rule: massive 1-3 word visual hook (never repeats full headline)
+ *   2. 3-Element Rule: (1) Focal source frame / regional emblem, (2) Bold hook, (3) Region badge
+ *   3. 168x94px mobile legibility & dark civic-teal chiaroscuro contrast (DESIGN.md §2 dark photo-badge ramp #0C617A -> #06323E)
+ */
+export async function GET(req: NextRequest) {
+  const sp = new URL(req.url).searchParams;
+  const rawHook = (sp.get('hook') ?? 'PRIMARY RECORD').trim().toUpperCase().slice(0, 28);
+  const hookWords = rawHook.split(/\s+/).slice(0, 3).join(' ') || 'PRIMARY RECORD';
+  const region = (sp.get('region') ?? 'GLOBAL DESK').trim().toUpperCase().slice(0, 26);
+  const category = (sp.get('cat') ?? 'EVIDENCE').trim().toUpperCase().slice(0, 22);
+  const rawImg = sp.get('img');
+
+  const verified = verifySourceMediaRelevance(rawImg, hookWords);
+  const safeRemoteUrl = allowPublicMediaUrl(verified.sanitizedUrl);
+
+  try {
+    return new Response(await drawWithFallback({ hookWords, region, category }, safeRemoteUrl), {
+      headers: {
+        'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400',
+      },
+    });
+  } catch (error) {
+    console.error('thumbnail render failed', { error: String(error) });
+    return new Response('Thumbnail unavailable', { status: 500, headers: { 'Cache-Control': 'no-store' } });
+  }
 }

@@ -341,10 +341,13 @@ function buildScoreAndVoice(workDir, reel, durationSec) {
   const voiceWav = join(workDir, `${reel.id}-voice.wav`);
   const mixedWav = join(workDir, `${reel.id}-mixed.wav`);
 
+  if (!Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new Error(`Audio duration must be a positive number, got ${durationSec}`);
+  }
   const py = `
-import math, wave, array
+import math, sys, wave, array
 SR = 48000
-dur = ${durationSec}
+dur = float(sys.argv[1])
 n = int(SR * dur)
 buf = [0.0] * n
 chords = [
@@ -366,13 +369,13 @@ for i in range(n):
   env = min(1.0, t / 0.35, (dur - t) / 0.45)
   buf[i] = max(-0.95, min(0.95, (pad + arp + pulse) * env))
 pcm = array.array('h', (int(x * 32767) for x in buf))
-with wave.open(${JSON.stringify(scoreWav)}, 'wb') as w:
+with wave.open(sys.argv[2], 'wb') as w:
   w.setnchannels(1)
   w.setsampwidth(2)
   w.setframerate(SR)
   w.writeframes(pcm.tobytes())
 `;
-  runChecked('python3', ['-c', py]);
+  runChecked('python3', ['-c', py, String(durationSec), scoreWav]);
 
   let hasVoice = false;
   if (SAY) {

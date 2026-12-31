@@ -68,8 +68,8 @@ const ITEMS: NewsItem[] = [
   },
 ];
 
-describe('NewsFeedClient — Multipolar Wire & Pattern Synthesis', () => {
-  it('hides public/state-funded broadcasters by default, reveals them on toggle, filters YouTube video journalism, and opens verbose pattern + opposite-view solution dossiers', () => {
+describe('NewsFeedClient — Multipolar Wire', () => {
+  it('hides public/state-funded broadcasters by default, reveals them on toggle, filters YouTube video journalism, and shows no generated scores or groupings', () => {
     render(
       <NewsFeedClient
         items={ITEMS}
@@ -92,10 +92,9 @@ describe('NewsFeedClient — Multipolar Wire & Pattern Synthesis', () => {
     fireEvent.click(screen.getByRole('tab', { name: /video journalism/i }));
     expect(screen.getAllByText(/Firstpost Vantage: Global AI Compute Race/i).length).toBeGreaterThan(0);
 
-    // Expand verbose synthesis + opposite-view solution matrix on the top cross-spectrum cluster
-    const expandBtn = screen.getAllByRole('button', { name: /inspect full dossier & solutions/i })[0];
-    fireEvent.click(expandBtn);
-    expect(screen.getByText(/Opposite-View Fact Correlation/i)).toBeTruthy();
-    expect(screen.getByText(/Candidate Civic Solutions/i)).toBeTruthy();
+    // No generated grouping, score or "shared facts" may appear.
+    expect(screen.queryByText(/Fact Rigor/i)).toBeNull();
+    expect(screen.queryByText(/Cross-Story Patterns/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /inspect full dossier/i })).toBeNull();
   });
 });

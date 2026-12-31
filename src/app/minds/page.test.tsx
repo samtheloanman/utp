@@ -63,7 +63,7 @@ describe('/minds 2,000-Minds Arena & 1-Minute Biography Shorts', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Generate Cited Exchange/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Round 1 · Primary Framework Diagnosis/i)).toBeTruthy();
+      expect(screen.getByText(/Round 1 · Published Work on Record/i)).toBeTruthy();
       expect(screen.getByText(/Correlated Common Ground/i)).toBeTruthy();
     });
   });

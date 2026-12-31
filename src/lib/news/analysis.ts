@@ -1,13 +1,15 @@
-import { EDITORIAL_LENS_LABELS } from './sources';
 import type { StoryCluster } from './patterns';
+import { describeProvenance } from './decisionModel';
 
 export interface CitedKeyPoint {
+  /** The outlet's own words, unedited. */
   statement: string;
   sourceId: string;
   sourceName: string;
   sourceUrl: string;
   editorialLensLabel: string;
-  factScore: number;
+  /** Removed: no numeric fact score exists. Stays typed until NewsFeedClient drops it. */
+  factScore?: never;
 }
 
 export interface VerboseClusterDossier {
@@ -15,111 +17,35 @@ export interface VerboseClusterDossier {
   headline: string;
   executiveSummary: string;
   keyPoints: CitedKeyPoint[];
-  primaryEvidenceLedger: string[];
+  /** Written by a human editor, never generated. */
   keyTakeaways: string[];
-  neutralityAudit: {
-    loadedTermCount: number;
-    allPointsCited: boolean;
-    requiresHumanEditorialGate: true;
-  };
+  neutralityAudit: { loadedTermCount: number };
 }
 
 const LOADED_RHETORIC_RE =
   /\b(shocking|bombshell|disastrous|catastrophic|evil|corrupt\s+regime|destroys|obliterates|humiliates|slams|blasts|rips)\b/gi;
 
-export function stripLoadedRhetoric(input: string): string {
-  return input
-    .replace(LOADED_RHETORIC_RE, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
-
 export function countLoadedTerms(input: string): number {
   return (input.match(LOADED_RHETORIC_RE) ?? []).length;
 }
 
+/** Collects each outlet's original excerpt with its link. Adds no claims and changes no wording. */
 export function generateVerboseClusterDossier(cluster: StoryCluster): VerboseClusterDossier {
-  const keyPoints: CitedKeyPoint[] = cluster.items.map((item) => {
-    const ev = cluster.evaluations[item.id];
-    const cleanClaim = stripLoadedRhetoric(item.summary || item.title);
-    const lensLabel = item.editorialLens
-      ? EDITORIAL_LENS_LABELS[item.editorialLens]
-      : 'Independent Desk';
-    return {
-      statement: `${cleanClaim} [${item.sourceName}]`,
-      sourceId: item.sourceId,
-      sourceName: item.sourceName,
-      sourceUrl: item.link,
-      editorialLensLabel: lensLabel,
-      factScore: ev?.factScore ?? cluster.averageFactScore,
-    };
-  });
-
-  const primaryEvidenceLedger: string[] = [];
-  for (const item of cluster.items) {
-    const ev = cluster.evaluations[item.id];
-    for (const citation of ev?.extractedCitations ?? []) {
-      const entry = `${citation} (cited by ${item.sourceName})`;
-      if (!primaryEvidenceLedger.includes(entry)) primaryEvidenceLedger.push(entry);
-    }
-  }
-  if (primaryEvidenceLedger.length === 0) {
-    for (const item of cluster.items.slice(0, 3)) {
-      primaryEvidenceLedger.push(`Direct report: ${item.sourceName} (${item.link})`);
-    }
-  }
-
-  const lensNames = cluster.distinctLenses.map((l) => EDITORIAL_LENS_LABELS[l]);
-  const mechSummary =
-    cluster.mechanisms.length > 0
-      ? cluster.mechanisms.join(' and ')
-      : 'public policy and institutional accountability';
-
-  const leadStatements = cluster.items
-    .slice(0, 3)
-    .map((item) => `${item.sourceName} reports that ${stripLoadedRhetoric(item.summary || item.title)}`)
-    .join(' ');
-
-  const executiveSummary = stripLoadedRhetoric(
-    `Across ${cluster.items.length} independent ${cluster.items.length === 1 ? 'report' : 'reports'} spanning ${lensNames.join(', ')}, verifiable filings center on ${mechSummary}. ${leadStatements}`,
-  );
-
-  const keyTakeaways: string[] = [
-    `Evidence convergence: ${cluster.items.length} ${cluster.items.length === 1 ? 'outlet' : 'outlets'} (${lensNames.join(' · ')}) achieved an average factual rigor score of ${cluster.averageFactScore}/100.`,
-    cluster.mechanisms.length > 0
-      ? `Structural mechanism: ${cluster.mechanisms.join('; ')} links these developments across jurisdictions.`
-      : 'Single-beat reporting: human editors should verify primary dockets before publication.',
-  ];
-
-  if (cluster.relatedBills.length > 0) {
-    keyTakeaways.push(
-      `Legislative linkage: directly intersects active UTP tracked legislation (${cluster.relatedBills.map((b) => `${b.number}: ${b.title}`).join('; ')}).`,
-    );
-  }
-
-  if (cluster.patternBridges.length > 0) {
-    keyTakeaways.push(
-      `Latent cross-story pattern: ${cluster.patternBridges[0].rationale} -> "${cluster.patternBridges[0].targetHeadline}".`,
-    );
-  }
-
-  const combinedOutput = [
-    executiveSummary,
-    ...keyPoints.map((k) => k.statement),
-    ...keyTakeaways,
-  ].join(' ');
+  const keyPoints: CitedKeyPoint[] = cluster.items.map((item) => ({
+    statement: item.summary || item.title,
+    sourceId: item.sourceId,
+    sourceName: item.sourceName,
+    sourceUrl: item.link,
+    editorialLensLabel: describeProvenance(item).lensLabel ?? 'Lens not recorded',
+  }));
+  const executiveSummary = keyPoints.map((kp) => `${kp.sourceName}: “${kp.statement}”`).join('\n\n');
 
   return {
     clusterKey: cluster.clusterKey,
-    headline: stripLoadedRhetoric(cluster.headline),
+    headline: cluster.headline,
     executiveSummary,
     keyPoints,
-    primaryEvidenceLedger,
-    keyTakeaways,
-    neutralityAudit: {
-      loadedTermCount: countLoadedTerms(combinedOutput),
-      allPointsCited: keyPoints.every((k) => Boolean(k.sourceUrl && k.sourceName)),
-      requiresHumanEditorialGate: true,
-    },
+    keyTakeaways: [],
+    neutralityAudit: { loadedTermCount: countLoadedTerms(executiveSummary) },
   };
 }
