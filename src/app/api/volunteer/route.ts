@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { readJsonBody } from '@/lib/api/social';
+import { guardRequest } from '@/lib/edgeGuard';
 import { requireUser } from '@/lib/supabaseAuth/requireUser';
 import { createUserScopedClient } from '@/lib/supabaseAuth/userClient';
 import { clubTrack, tracks } from '@/lib/volunteer';
@@ -7,6 +8,8 @@ import { clubTrack, tracks } from '@/lib/volunteer';
 const unavailable = () => new Response(null, { status: 503 });
 
 export async function POST(req: Request) {
+  const blocked = await guardRequest(req, 'volunteer');
+  if (blocked) return blocked;
   const body = await readJsonBody(req);
   const email = typeof body?.email === 'string' ? body.email.trim() : '';
   const track = body?.track;
@@ -17,11 +20,16 @@ export async function POST(req: Request) {
     return new Response(null, { status: 400 });
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return unavailable();
   const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error } = await client.from('volunteer_signups').insert({ email, track, school });
-  return error ? unavailable() : new Response(null, { status: 201 });
+  // A repeat signup gets the same answer, so the form does not reveal who has signed up.
+  if (error && error.code !== '23505') {
+    console.error('volunteer signup failed', { code: error.code });
+    return unavailable();
+  }
+  return new Response(null, { status: 201 });
 }
 
 export async function GET(req: Request) {

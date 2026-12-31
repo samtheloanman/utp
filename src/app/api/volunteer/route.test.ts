@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { GET, POST } from './route';
 
 const mocks = vi.hoisted(() => ({
-  insert: vi.fn(), auth: vi.fn(), rpc: vi.fn(), range: vi.fn(),
+  guard: vi.fn(), insert: vi.fn(), auth: vi.fn(), rpc: vi.fn(), range: vi.fn(),
 }));
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ from: () => ({ insert: mocks.insert }) }),
 }));
+vi.mock('@/lib/edgeGuard', () => ({ guardRequest: mocks.guard }));
 vi.mock('@/lib/supabaseAuth/requireUser', () => ({ requireUser: mocks.auth }));
 vi.mock('@/lib/supabaseAuth/userClient', () => ({
   createUserScopedClient: () => ({
@@ -19,6 +20,11 @@ const signup = { email: 'teacher@example.org', track: 'School/College Clubs', sc
 const submit = (body: unknown) => POST(new Request(url, { method: 'POST', body: JSON.stringify(body) }));
 
 describe('volunteer intake', () => {
+  it('stops bots and rate-limited callers before storing anything', async () => {
+    mocks.guard.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    expect((await submit(signup)).status).toBe(429);
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
   it('rejects invalid email, unknown tracks and missing schools', async () => {
     for (const body of [null, {}, { ...signup, email: 'a' }, { ...signup, track: 'other' }, { ...signup, school: ' ' }]) {
       expect((await submit(body)).status).toBe(400);
@@ -27,11 +33,14 @@ describe('volunteer intake', () => {
   });
   it('only writes approved fields and reports storage errors', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', url);
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test');
-    mocks.insert.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: '42501' } });
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test');
+    mocks.insert.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: '42501' } })
+      .mockResolvedValueOnce({ error: { code: '23505' } });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect((await submit({ ...signup, id: 1 })).status).toBe(201);
     expect(mocks.insert).toHaveBeenCalledWith(signup);
     expect((await submit(signup)).status).toBe(503);
+    expect((await submit(signup)).status).toBe(201);
     vi.unstubAllEnvs();
   });
   it('checks moderator access before returning any contacts', async () => {
