@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { generateText } from 'ai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ISSUES } from '@/lib/data';
 import { guardRequest } from '@/lib/edgeGuard';
 import {
@@ -66,6 +66,39 @@ function sanitizeAnalysis(raw: Partial<IssueAnalysis>, fallback: IssueAnalysis):
   };
 }
 
+interface StoredProposal {
+  title: string;
+  description: string | null;
+  source_url: string | null;
+  ai_analysis: unknown;
+}
+
+function serviceClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+}
+
+async function loadProposal(db: SupabaseClient, id: string): Promise<StoredProposal | null> {
+  const { data, error } = await db
+    .from('civic_proposals')
+    .select('title, description, source_url, ai_analysis')
+    .eq('id', id)
+    .maybeSingle<StoredProposal>();
+  if (error) console.error('load proposal for analysis failed', { id, code: error.code });
+  return data;
+}
+
+/** Fills in a missing shared analysis. An existing one is never replaced from this public route. */
+async function saveFirstAnalysis(db: SupabaseClient, id: string, analysis: IssueAnalysis): Promise<void> {
+  const { error } = await db
+    .from('civic_proposals')
+    .update({ ai_analysis: analysis })
+    .eq('id', id)
+    .is('ai_analysis', null);
+  if (error) console.error('save analysis failed', { id, code: error.code });
+}
+
 export async function POST(req: Request) {
   const blocked = await guardRequest(req, 'chat');
   if (blocked) return blocked;
@@ -86,9 +119,15 @@ export async function POST(req: Request) {
   };
 
   const issueId = typeof payload.issueId === 'string' ? payload.issueId.trim() : '';
-  const title = typeof payload.title === 'string' ? payload.title.trim() : '';
-  const description = typeof payload.description === 'string' ? payload.description.trim() : '';
-  const sourceUrl = typeof payload.sourceUrl === 'string' ? payload.sourceUrl.trim() : '';
+  // For a stored proposal, its own text is used and the caller's is ignored.
+  const db = UUID_RE.test(issueId) ? serviceClient() : null;
+  const stored = db ? await loadProposal(db, issueId) : null;
+  const text = stored
+    ? { title: stored.title, description: stored.description, sourceUrl: stored.source_url }
+    : payload;
+  const title = typeof text.title === 'string' ? text.title.trim() : '';
+  const description = typeof text.description === 'string' ? text.description.trim() : '';
+  const sourceUrl = typeof text.sourceUrl === 'string' ? text.sourceUrl.trim() : '';
   const refresh = payload.refresh === true;
 
   const seededIssue = issueId ? ISSUES.find((i) => i.id === issueId) : undefined;
@@ -132,23 +171,7 @@ export async function POST(req: Request) {
     const parsed = JSON.parse(jsonText) as Partial<IssueAnalysis>;
     const analysis = sanitizeAnalysis(parsed, fallback);
 
-    // Best-effort cache write for live UUID proposals when service role is configured
-    if (
-      UUID_RE.test(issueId) &&
-      process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY
-    ) {
-      try {
-        const admin = createClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL,
-          process.env.SUPABASE_SERVICE_ROLE_KEY,
-          { auth: { persistSession: false, autoRefreshToken: false } },
-        );
-        await admin.from('civic_proposals').update({ ai_analysis: analysis }).eq('id', issueId);
-      } catch {
-        // Non-fatal cache write failure
-      }
-    }
+    if (db && stored && !stored.ai_analysis) await saveFirstAnalysis(db, issueId, analysis);
 
     return NextResponse.json({ analysis, source: 'ai' });
   } catch {

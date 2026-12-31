@@ -4,6 +4,26 @@ vi.mock('@/lib/edgeGuard', () => ({
   guardRequest: vi.fn().mockResolvedValue(null),
 }));
 
+const generateText = vi.hoisted(() => vi.fn());
+const db = vi.hoisted(() => ({ row: null as Record<string, unknown> | null, updates: [] as unknown[] }));
+vi.mock('ai', () => ({ generateText }));
+vi.mock('@ai-sdk/google', () => ({ createGoogleGenerativeAI: () => () => 'model' }));
+vi.mock('@supabase/supabase-js', () => ({
+  createClient: () => ({
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.row, error: null }) }) }),
+      update: (values: unknown) => ({
+        eq: () => ({
+          is: async () => {
+            db.updates.push(values);
+            return { error: null };
+          },
+        }),
+      }),
+    }),
+  }),
+}));
+
 import { POST } from './route';
 
 function makeReq(body: unknown) {
@@ -18,6 +38,39 @@ describe('POST /api/issue/analysis', () => {
   beforeEach(() => {
     delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     delete process.env.GEMINI_API_KEY;
+    vi.unstubAllEnvs();
+    db.row = null;
+    db.updates = [];
+    generateText.mockReset();
+  });
+
+  describe('shared analysis of a stored proposal', () => {
+    const issueId = '550e8400-e29b-41d4-a716-446655440000';
+    const forged = { issueId, title: 'Forged title', description: 'Forged text', sourceUrl: 'https://evil.example', refresh: true };
+
+    beforeEach(() => {
+      vi.stubEnv('GEMINI_API_KEY', 'test');
+      vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://localhost');
+      vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test');
+      generateText.mockResolvedValue({ text: '{"summary":"AI summary"}' });
+    });
+
+    it('is written from the stored text, never from the caller', async () => {
+      db.row = { title: 'Real title', description: 'Real text', source_url: 'https://real.example', ai_analysis: null };
+      expect((await POST(makeReq(forged))).status).toBe(200);
+      expect(generateText.mock.calls[0][0].prompt).toContain('Real title');
+      expect(generateText.mock.calls[0][0].prompt).not.toContain('Forged');
+      expect(db.updates).toHaveLength(1);
+      expect(JSON.stringify(db.updates)).not.toMatch(/Forged|evil\.example/);
+    });
+
+    it('is not replaced once it exists, and nothing is written for an unknown id', async () => {
+      db.row = { title: 'Real title', description: null, source_url: null, ai_analysis: { summary: 'kept' } };
+      await POST(makeReq(forged));
+      db.row = null;
+      await POST(makeReq(forged));
+      expect(db.updates).toEqual([]);
+    });
   });
 
   it('returns 400 when neither issueId nor title is provided', async () => {
