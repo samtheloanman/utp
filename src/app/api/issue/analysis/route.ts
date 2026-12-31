@@ -4,6 +4,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ISSUES } from '@/lib/data';
 import { guardRequest } from '@/lib/edgeGuard';
+import { supabase } from '@/lib/supabase';
 import {
   buildFallbackBallotAnalysis,
   getSeededIssueAnalysis,
@@ -79,8 +80,9 @@ function serviceClient(): SupabaseClient | null {
   return url && key ? createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 }
 
-async function loadProposal(db: SupabaseClient, id: string): Promise<StoredProposal | null> {
-  const { data, error } = await db
+/** Reads with the public key, so drafts and rejected proposals stay hidden here too. */
+async function loadPublicProposal(id: string): Promise<StoredProposal | null> {
+  const { data, error } = await supabase
     .from('civic_proposals')
     .select('title, description, source_url, ai_analysis')
     .eq('id', id)
@@ -121,7 +123,7 @@ export async function POST(req: Request) {
   const issueId = typeof payload.issueId === 'string' ? payload.issueId.trim() : '';
   // For a stored proposal, its own text is used and the caller's is ignored.
   const db = UUID_RE.test(issueId) ? serviceClient() : null;
-  const stored = db ? await loadProposal(db, issueId) : null;
+  const stored = db ? await loadPublicProposal(issueId) : null;
   const text = stored
     ? { title: stored.title, description: stored.description, sourceUrl: stored.source_url }
     : payload;

@@ -8,10 +8,15 @@ const generateText = vi.hoisted(() => vi.fn());
 const db = vi.hoisted(() => ({ row: null as Record<string, unknown> | null, updates: [] as unknown[] }));
 vi.mock('ai', () => ({ generateText }));
 vi.mock('@ai-sdk/google', () => ({ createGoogleGenerativeAI: () => () => 'model' }));
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.row, error: null }) }) }) }),
+  },
+}));
+// The service client can only write. Reading with it would bypass row security and expose drafts.
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: db.row, error: null }) }) }),
       update: (values: unknown) => ({
         eq: () => ({
           is: async () => {
@@ -64,7 +69,7 @@ describe('POST /api/issue/analysis', () => {
       expect(JSON.stringify(db.updates)).not.toMatch(/Forged|evil\.example/);
     });
 
-    it('is not replaced once it exists, and nothing is written for an unknown id', async () => {
+    it('is not replaced once it exists, and nothing is written for an unknown or hidden proposal', async () => {
       db.row = { title: 'Real title', description: null, source_url: null, ai_analysis: { summary: 'kept' } };
       await POST(makeReq(forged));
       db.row = null;
