@@ -1,0 +1,702 @@
+[
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-31T04:11:01.000Z",
+  "title": "Nigeria: Crude Oil Recorded 1.91m Barrels Peak Production in 2026 - NUPRC",
+  "excerpt": "[Daily Trust] The Nigerian Upstream Petroleum Regulatory Commission (NUPRC) has stated that crude oil production recorded a peak production of 1.991in December.",
+  "event": null
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-31T02:26:07.000Z",
+  "title": "New report sheds light on Epstein abuses at Zorro Ranch in New Mexico",
+  "excerpt": "The New Mexico Survivors Truth Commission denounces law enforcement failures that helped Epstein evade scrutiny.",
+  "event": "zorro-ranch"
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-31T01:31:00.000Z",
+  "title": "France under 'unprecedented' wave of AI-powered cyberattacks — PM",
+  "excerpt": "AI was enabling cyberattacks on an \"industrial scale,\" according to French Prime Minister Sebastien Lecornu. The latest targets were the websites of the French National Assembly and a page on parliame",
+  "event": "french-cyberattacks"
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-31T00:45:45.000Z",
+  "title": "Israeli drone strikes Syrian passenger bus in north Lebanon",
+  "excerpt": "An Israeli drone struck a Syrian passenger bus in northern Lebanon, allegedly carrying weapons destined for Hezbollah.",
+  "event": "tripoli-strike"
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-31T00:30:02.000Z",
+  "title": "California hit with record breaking storm, impacting millions",
+  "excerpt": "A powerful winter storm is battering California, bringing blizzards and flash floods.",
+  "event": "california-storm"
+ },
+ {
+  "source": "npr",
+  "publishedAt": "2026-12-30T22:44:09.000Z",
+  "title": "Institutional failure allowed for Epstein abuse at New Mexico ranch, new report shows",
+  "excerpt": "A state commission said convicted sex offender Jeffrey Epstein's home in New Mexico did not originally face the same legal scrutiny as his residences in New York or Palm Beach. Its latest report works",
+  "event": "zorro-ranch"
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T21:56:58.000Z",
+  "title": "‘We Always Restore What Russia Destroys’: Zelensky Vows to Rebuild Power Grid",
+  "excerpt": "President Volodymyr Zelensky said parts of Ukraine’s energy system must be rebuilt almost from scratch following Russian attacks. He pledged to accelerate reconstruction despite Moscow’s relentless bo",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T21:15:26.000Z",
+  "title": "New Year Truce Begins After Russia Plunges Most of Kyiv Into Darkness",
+  "excerpt": "A US-mediated New Year ceasefire has begun following a massive Russian bombardment that crippled Ukraine’s energy infrastructure and left seven of Kyiv’s 10 districts without electricity. Ukraine is m",
+  "event": "ukraine-outages"
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-30T21:02:50.000Z",
+  "title": "‘A sad, sick joke’: Schumer picks pro-Israel Fetterman for top Senate panel",
+  "excerpt": "The Democrat's appointment to the Foreign Relations Committee highlights party divisions over Israel and Gaza.",
+  "event": "fetterman"
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-30T20:41:40.000Z",
+  "title": "Three Colombian soldiers killed in drone attacks blamed on rebel group",
+  "excerpt": "President Abelardo de la Espriella has blamed Cuba for supporting groups allegedly behind a series of attacks.",
+  "event": null
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-30T20:40:36.000Z",
+  "title": "Israeli strike in Tripoli marks first attack in northern Lebanon since June",
+  "excerpt": "The Israeli military said it targeted an arms shipment for Hezbollah, but the Lebanese army said no weapons were found.",
+  "event": "tripoli-strike"
+ },
+ {
+  "source": "al-jazeera",
+  "publishedAt": "2026-12-30T20:26:15.000Z",
+  "title": "New Ukraine peace talks possible in January, Kremlin says",
+  "excerpt": "President Vladimir Putin called President Trump to tell him he wants a 'comprehensive' settlement, not just a pause.",
+  "event": "january-talks"
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-30T20:22:00.000Z",
+  "title": "Israel strikes northern Lebanon over alleged Hezbollah weapons",
+  "excerpt": "Israel's military says it struck a Hezbollah weapons shipment in a civilian vehicle in northern Lebanon. The attack follows a series of Israeli strikes that Lebanon's president called a \"dangerous esc",
+  "event": "tripoli-strike"
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T20:04:50.000Z",
+  "title": "Ukraine to Use New Year Truce to Repair Battered Power Grid, Shmyhal Says",
+  "excerpt": "Ukraine’s Energy Minister Denys Shmyhal said emergency teams are preparing to use the 48-hour New Year ceasefire to restore energy infrastructure damaged by Russian bombardments, as extensive power ou",
+  "event": null
+ },
+ {
+  "source": "npr",
+  "publishedAt": "2026-12-30T19:57:31.000Z",
+  "title": "California will ring in the New Year with heavy rain and snow",
+  "excerpt": "A massive winter storm is pounding California with high winds and powerful coastal surf. The forecast is for more to come in the days ahead.",
+  "event": "california-storm"
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T19:40:16.000Z",
+  "title": "Russian Forces Strike Civilian Minibus in Donetsk Region, 5 Injured",
+  "excerpt": "A Russian drone struck a civilian minibus in Sloviansk on Wednesday, injuring four women and a man. Ukrainian prosecutors have launched a war crimes investigation.",
+  "event": "minibus"
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T18:44:12.000Z",
+  "title": "Rescue Teams Reach Hundreds of Ukrainian Miners Trapped by Russian Strikes",
+  "excerpt": "Hundreds of miners spent hours stuck underground in Kryvyi Rih, President Volodymyr Zelensky’s home town, after Russian strikes on Wednesday, Dec 30 knocked out the city’s power. Rescue crews ran gene",
+  "event": "trapped-miners"
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-30T18:33:54.000Z",
+  "title": "Russia and Ukraine swap 350 prisoners each at the Belarusian border, continuing the war’s largest exchange",
+  "excerpt": "Russia and Ukraine each handed over 350 prisoners in the latest round of an exchange the two countries agreed to during trilateral talks.",
+  "event": "pow-swap"
+ },
+ {
+  "source": "reason",
+  "publishedAt": "2026-12-30T18:23:59.000Z",
+  "title": "$100K/Month Truth Social Fees for Preferential Access to President's Posts Likely Unconstitutional",
+  "excerpt": "Some short excerpts from Judge Paul Oetken's long opinion yesterday in Intercept Media, Inc. v. Trump (S.D.N.Y.): Over forty years… The post $100K/Month Truth Social Fees for Preferential Access to Pr",
+  "event": "truth-social"
+ },
+ {
+  "source": "jpost-israel",
+  "publishedAt": "2026-12-30T18:07:14.000Z",
+  "title": "Israel critic Abdul El-Sayed dealt setback as Schumer leaves him off Senate foreign committee",
+  "excerpt": "The Michigan senator-elect had sought a seat on the Senate Foreign Relations Committee, which will instead include one of Israel’s staunchest Democratic supporters, Sen. John Fetterman.",
+  "event": "fetterman"
+ },
+ {
+  "source": "jpost-israel",
+  "publishedAt": "2026-12-30T18:07:01.000Z",
+  "title": "Palestinian Christian leaders seek EU intervention to stop planned West Bank settlements",
+  "excerpt": "The petition claimed that the planned expansion of settlements in the area will \"perpetuate the separation\" of Palestinian from areas of the West Bank and the EU has the tools to intervene.",
+  "event": "bethlehem-letter"
+ },
+ {
+  "source": "france-24",
+  "publishedAt": "2026-12-30T17:56:06.000Z",
+  "title": "German police charge man with murder after fire triggers apartment collapse",
+  "excerpt": "German authorities are investigating a 56-year-old resident on suspicion of deliberately causing an explosion that flattened a four-storey apartment building in the western city of Leverkusen, killing",
+  "event": "leverkusen"
+ },
+ {
+  "source": "al-monitor",
+  "publishedAt": "2026-12-30T17:46:29.000Z",
+  "title": "US working on new round of Russia-Ukraine peace talks in January, Kremlin says",
+  "excerpt": "MOSCOW, Dec 30 (Reuters) - A new round of US-coordinated peace talks between Russia and Ukraine could take place next month, Kremlin aide Yuri Ushakov said on Wednesday, following a phone call between",
+  "event": "january-talks"
+ },
+ {
+  "source": "ukrainska-pravda",
+  "publishedAt": "2026-12-30T17:33:00.000Z",
+  "title": "Russians attack minibus in Sloviansk, injuring five",
+  "excerpt": "Russian forces targeted a minibus in Sloviansk with a warhead-equipped drone on 30 December, injuring a man and four women, Donetsk Oblast prosecutors said.",
+  "event": "minibus"
+ },
+ {
+  "source": "truthout",
+  "publishedAt": "2026-12-30T17:25:59.000Z",
+  "title": "Schumer Taps Notoriously Pro-Israel Fetterman for Foreign Relations Committee",
+  "excerpt": "“You’ve given the Republicans a Democratic seat,” said Matt Duss, former foreign policy adviser to Sen. Bernie Sanders.",
+  "event": "fetterman"
+ },
+ {
+  "source": "jpost-israel",
+  "publishedAt": "2026-12-30T16:58:01.000Z",
+  "title": "Texas comptroller directs the state to stop purchasing Israel Bonds",
+  "excerpt": "Huffines noted that he, like many Texans, was “horrified by the evil Islamic terror attacks” Israel has endured. But the desire to support Israel does not justify buying Israel Bonds.",
+  "event": "texas-bonds"
+ },
+ {
+  "source": "ukrainska-pravda",
+  "publishedAt": "2026-12-30T16:52:00.000Z",
+  "title": "Seven of Kyiv's 10 districts left without power",
+  "excerpt": "Power outages left seven Kyiv districts and four in Kyiv Oblast without electricity on 30 December after Russian attacks, energy company DTEK said.",
+  "event": "ukraine-outages"
+ },
+ {
+  "source": "al-monitor",
+  "publishedAt": "2026-12-30T16:46:28.000Z",
+  "title": "Israeli military says it struck weapons shipment in Lebanon intended for Hezbollah",
+  "excerpt": "Dec 30 (Reuters) - The Israeli military said on Wednesday it had struck a weapons shipment in the northern Lebanese city of Tripoli that was intended for the Iran-backed Hezbollah group. The strike wa",
+  "event": "tripoli-strike"
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-30T16:22:00.000Z",
+  "title": "Gucci apologizes for leaked 'cow' comments about customers",
+  "excerpt": "The Italian fashion brand has had to issue an apology after its parent company CEO compared its highest-paying shoppers to milk cows.",
+  "event": "gucci"
+ },
+ {
+  "source": "france-24",
+  "publishedAt": "2026-12-30T16:20:24.000Z",
+  "title": "Largest Russia-Ukraine POW swap since start of war enters final stage",
+  "excerpt": "Russia and Ukraine have begun the final stage of their largest prisoner of war swap. 700 prisoners from each side are due to return home, for a total of 3,404 prisoners exchanged in December.",
+  "event": "pow-swap"
+ },
+ {
+  "source": "france-24",
+  "publishedAt": "2026-12-30T16:12:07.000Z",
+  "title": "French PM Lecornu blames AI for 'wave' of cyberattacks as parliament site goes offline",
+  "excerpt": "Artificial intelligence is enabling hackers to carry out cyberattacks \"on an industrial scale\", French Prime Minister Sébastien Lecornu warned on Wednesday, hours after the website of France's Nationa",
+  "event": "french-cyberattacks"
+ },
+ {
+  "source": "realclearinvestigations",
+  "publishedAt": "2026-12-30T16:09:29.000Z",
+  "title": "N. Korea Hackers Use US AI to Steal Faces & Crypto",
+  "excerpt": "Sam Kessler & Emma Scott, WSJ",
+  "event": null
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-30T16:08:00.000Z",
+  "title": "The battles of a female, hijab-wearing referee in Germany",
+  "excerpt": "Miray-Selin Kutlu is one of only a few women who referee men's football matches in Bremen and the first to wear a hijab. She aims not only to inspire other young women but also one day make it to Germ",
+  "event": null
+ },
+ {
+  "source": "al-monitor",
+  "publishedAt": "2026-12-30T16:07:40.000Z",
+  "title": "Israel says Hezbollah arms shipment hit in rare strike on Lebanon’s Tripoli",
+  "excerpt": "An Israeli drone strike hit a Syrian-plated passenger bus in the northern city of Tripoli, with the military claiming it had targeted a Hezbollah weapons shipment from Syria.",
+  "event": "tripoli-strike"
+ },
+ {
+  "source": "france-24",
+  "publishedAt": "2026-12-30T15:54:02.000Z",
+  "title": "CEO of Gucci owner Kering calls clients 'crazies' to 'milk like cows'",
+  "excerpt": "Kering CEO Luca de Meo apologised Wednesday for telling Gucci employees that big-spending luxury consumers were milked “like cows” as the luxury group scrambles to contain a controversy that sent its ",
+  "event": "gucci"
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-30T15:48:21.000Z",
+  "title": "Kremlin announces new round of Ukraine peace talks in January after Putin calls Trump",
+  "excerpt": "A new round of talks aimed at ending the Russia–Ukraine war will take place in Abu Dhabi in January. Vladimir Putin and Donald Trump agreed to the plan during a phone call.",
+  "event": "january-talks"
+ },
+ {
+  "source": "al-monitor",
+  "publishedAt": "2026-12-30T15:46:26.000Z",
+  "title": "Greek government bans ministers from testifying in court over wiretapping scandal",
+  "excerpt": "ATHENS, Dec 30 (Reuters) - Greece's centre-right government on Wednesday did not grant its ministers permission to testify in a trial over a wiretapping scandal, citing national security, government s",
+  "event": null
+ },
+ {
+  "source": "ukrainska-pravda",
+  "publishedAt": "2026-12-30T15:41:00.000Z",
+  "title": "Putin's aide claims Russian and US leaders agreed on new talks in Abu Dhabi",
+  "excerpt": "Kremlin aide Yuri Ushakov has said that during the 40-minute call Putin and Trump set a new round of Ukraine talks in Abu Dhabi with US envoys Steve Witkoff and Jared Kushner.",
+  "event": "january-talks"
+ },
+ {
+  "source": "france-24",
+  "publishedAt": "2026-12-30T15:40:00.000Z",
+  "title": "Massive El Niño-fuelled storm hits California, floods San Francisco airport tarmac",
+  "excerpt": "A massive winter storm that began moving through California late Tuesday threatens to disrupt New Year's plans with several days of soaking rains, powerful winds and high surf along the coast.",
+  "event": "california-storm"
+ },
+ {
+  "source": "ukrainska-pravda",
+  "publishedAt": "2026-12-30T15:32:00.000Z",
+  "title": "Widespread power outages sweep across Ukraine",
+  "excerpt": "Russian strikes on energy infrastructure have caused widespread outages in eight oblasts, emergency power cuts are in force.",
+  "event": "ukraine-outages"
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T14:35:16.000Z",
+  "title": "Major Russia-Ukraine POW Exchange Takes Place Ahead of New Year’s Ceasefire",
+  "excerpt": "Two aircraft carrying Ukrainian POWs landed in Gomel ahead of a planned 700-for-700 exchange on Dec. 30-31. Seven buses escorted by ambulances and police headed for the Nova Huta crossing. The exchang",
+  "event": "pow-swap"
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-30T14:22:00.000Z",
+  "title": "Russia and Ukraine POW exchange underway in Belarus",
+  "excerpt": "The US-brokered exchange ahead of New Year's Eve is taking place in Belarus.",
+  "event": "pow-swap"
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-30T14:14:14.000Z",
+  "title": "Schumer snubs El-Sayed and hands Israel loyalist Fetterman key foreign policy seat",
+  "excerpt": "Chuck Schumer, the incoming Democratic leader of the US Senate, has named Israel loyalist John Fetterman to the influential Foreign Relations Committee while leaving out Senator-elect Abdul El-Sayed, ",
+  "event": "fetterman"
+ },
+ {
+  "source": "france-24",
+  "publishedAt": "2026-12-30T14:12:25.000Z",
+  "title": "Russia and Ukraine swap 350 POWs each ahead of brief New Year ceasefire",
+  "excerpt": "Russia and Ukraine exchanged 350 prisoners of war each on Wednesday during an operation in Belarus, Russia’s Defence Ministry said, hours after Moscow and Kyiv launched long-range bombardments and ahe",
+  "event": "pow-swap"
+ },
+ {
+  "source": "moscow-times",
+  "publishedAt": "2026-12-30T14:03:22.000Z",
+  "title": "Russia Hikes Tariffs on Coffee, Seafood and Sweets From ‘Unfriendly’ Countries",
+  "excerpt": "The import duty on roasted coffee will nearly double from 13% to 25%, with instant coffee facing a 35% duty.",
+  "event": "russia-tariffs"
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-30T13:04:34.000Z",
+  "title": "Creator of Russian parody website offering sign-ups for mass executions flees to ‘safe country’ after receiving threats",
+  "excerpt": "Danil Belyatsky, the creator of the “Gosrasstrel” (“GovExecution”) website, has left Kazakhstan and is now in a safe country, said Gera Ugryumova, co-founder of the European Party of Russians.",
+  "event": "gosrasstrel"
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T13:03:00.000Z",
+  "title": "Nigeria: Govt, UNDP Launch Agro-Tech Innovation Hub in Benue",
+  "excerpt": "[Premium Times] The facility at MOAUM is designed to support food processing, agricultural research, entrepreneurship and job creation.",
+  "event": null
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T13:03:00.000Z",
+  "title": "Nigeria: Kaduna Records 27% Drop in Maternal Mortality, 29.4% in Under-Five Deaths - Official",
+  "excerpt": "[Premium Times] He said the administration had constructed 30 additional facilities, bringing the total number of primary healthcare facilities in the state to 1,136.",
+  "event": null
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T13:02:59.000Z",
+  "title": "Nigeria: Police Launch Manhunt for Seyi Vibez Over Lagos Concert Deaths",
+  "excerpt": "[Vanguard] The Lagos State Police Command has launched a manhunt for Nigerian singer Seyi Vibez following a violent disturbance at his concert in Lagos that left three persons dead and five others inj",
+  "event": null
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T13:02:58.000Z",
+  "title": "Nigeria: Tinubu to National Peace Committee - I'll Work Towards Peaceful 2027 Poll",
+  "excerpt": "[This Day] * Promises to promote harmony among political parties",
+  "event": null
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-30T12:58:00.000Z",
+  "title": "Pope Leo urges US and Cuba to end conflict through dialogue",
+  "excerpt": "The US-born pontiff asked to keep the Cuban people and their struggle in mind after Washington's strike on Havana. The Vatican has a long history of trying to mediate between the US and Cuba.",
+  "event": null
+ },
+ {
+  "source": "moscow-times",
+  "publishedAt": "2026-12-30T12:50:24.000Z",
+  "title": "Creator of Viral Execution-Joke Website ‘Gosrasstrel’ Leaves Kazakhstan After Receiving Threats",
+  "excerpt": "Gosrasstrel, which combines the Russian words for “state” and “execution,” began as a dark-humor post on X in mid-December promising “All Russians will be shot starting Jan. 1.”",
+  "event": "gosrasstrel"
+ },
+ {
+  "source": "the-federalist",
+  "publishedAt": "2026-12-30T12:42:04.000Z",
+  "title": "The Federalist Staff’s 2026 Winners And Losers Of The Year",
+  "excerpt": "From winners like Justice Alito and Ella Langley to losers like John Cornyn and the rest of the Senate GOP, here are The Federalist Staff’s picks for 2026.",
+  "event": null
+ },
+ {
+  "source": "iran-intl-en",
+  "publishedAt": "2026-12-30T12:03:17.000Z",
+  "title": "Iraq moves to absorb Iran-backed Kataib Hezbollah into state forces",
+  "excerpt": "Iraq said on Wednesday it was absorbing Iran-backed Kataib Hezbollah into the Popular Mobilization Forces (PMF), a state-funded coalition that includes other Tehran-aligned militias, without clarifyin",
+  "event": "kataib"
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T11:39:36.000Z",
+  "title": "Nigeria: From Praise-Singers to Hypemen - How Nigeria Turned Flattery Into a Business",
+  "excerpt": "[The Conversation Africa] In a Lagos club, someone orders an expensive bottle of champagne. The music changes to a choir, the lights dim, and a man with a microphone and a booming voice starts to prai",
+  "event": null
+ },
+ {
+  "source": "the-lever",
+  "publishedAt": "2026-12-30T11:35:00.000Z",
+  "title": "Your 2027 Survival Guide: The Politics Of Saving Lives",
+  "excerpt": "From the drugs we take to the planes we board, our reporting exposes the corporate interests standing between Americans and a healthier, safer future.",
+  "event": null
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T11:33:04.000Z",
+  "title": "Nigeria: Sowore Says AAC Campaign Account Hits Nearly N2m After Donation Appeal",
+  "excerpt": "[Vanguard] Omoyele Sowore, presidential candidate of the African Action Congress (AAC), says his campaign account has risen from &#x20A6;300,000 to nearly &#x20A6;2 million following a donation appeal",
+  "event": null
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T11:31:49.000Z",
+  "title": "Nigeria: Only Survivor of Imo Aircraft Crash Is Dead - Minister",
+  "excerpt": "[Premium Times] Minister of Aviation and Aerospace, Festus Keyamo, revealed this on Wednesday.",
+  "event": "nigeria-crash"
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T11:04:30.000Z",
+  "title": "Nigeria: Owerri Plane Crash - 7 Things to Know About Last Survivor, Pilot Benita Ndoms, As Keyamo Announces Her Death",
+  "excerpt": "[Leadership] First Officer Benita Ndoms, the only survivor of the XEJet aircraft crash near the Sam Mbakwe International Cargo Airport in Owerri, Imo State, has attracted public attention following th",
+  "event": "nigeria-crash"
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T11:01:19.000Z",
+  "title": "Nigeria: Peter Obi Speaks On Controversial Fidelity Bank Letter, but Questions Remain",
+  "excerpt": "[Premium Times] Peter Obi addresses questions about a Fidelity Bank account linked to his asset declaration, but the bank's earlier response to the EFCC and PREMIUM TIMES findings leave key questions ",
+  "event": null
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-30T10:57:54.000Z",
+  "title": "Ukrainian strike on Russia’s Kursk region kills at least 10 people",
+  "excerpt": "A Ukrainian military strike on the city of Lgov in Russia’s Kursk region killed 10 people and injured 27 others, Kursk Governor Alexander Khinshtein said.",
+  "event": "kursk"
+ },
+ {
+  "source": "moscow-times",
+  "publishedAt": "2026-12-30T10:45:10.000Z",
+  "title": "At Least 15 Killed in Ukrainian Strike on Kursk Region",
+  "excerpt": "The local governor said two police officers were among the victims of the attack, which he claimed targeted a grocery store and police station.",
+  "event": "kursk"
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-30T10:39:39.000Z",
+  "title": "Iraq announces integration of Kataib Hezbollah into Popular Mobilization Commission",
+  "excerpt": "Iraq announced Wednesday that the armed group Kataib Hezbollah would be integrated into the Popular Mobilization Commission as part of broader efforts to bring weapons under state control, Anadolu rep",
+  "event": "kataib"
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-30T10:29:16.000Z",
+  "title": "Israeli forces advance into Syria’s Quneitra with 15 military vehicles",
+  "excerpt": "Israeli forces advanced into southern Syria on Wednesday in a convoy of 15 military vehicles, in another incursion into Syrian territory, according to official media, Anadolu reports. Al-Ikhbariya TV ",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-30T10:11:15.000Z",
+  "title": "Ukraine Miners Trapped by Blackout, Rescue Efforts Underway",
+  "excerpt": "A rescue operation has been launched to recover large numbers of miners trapped underground after Russian strikes left the central Ukrainian city of Kryvyi Rih without power on Wednesday.",
+  "event": "trapped-miners"
+ },
+ {
+  "source": "the-free-press",
+  "publishedAt": "2026-12-30T10:02:11.000Z",
+  "title": "The Winners, the Losers, and the Weirdos of 2026",
+  "excerpt": "Suzy and Dan break down the best movies, scandals, and freaks of the year in the inaugural Thoughtie Awards.",
+  "event": null
+ },
+ {
+  "source": "euromaidan-press",
+  "publishedAt": "2026-12-30T09:28:02.000Z",
+  "title": "Russia leaves Kyiv and nine Ukrainian oblasts under emergency outages on the day its truce is due",
+  "excerpt": "Repeat strikes and air raid alerts are hampering the repair crews in Kyiv.",
+  "event": "ukraine-outages"
+ },
+ {
+  "source": "allafrica",
+  "publishedAt": "2026-12-30T08:52:38.000Z",
+  "title": "Nigeria: XEJet Crash - Sole Survivor Benita Ndoms Dies",
+  "excerpt": "[Vanguard] ...Keyamo says government made efforts to evacuate her to Abuja",
+  "event": "nigeria-crash"
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-30T08:16:58.000Z",
+  "title": "Texas halts Israeli bond purchases, demands $215 million buyback",
+  "excerpt": "Texas Comptroller Don Huffines has instructed the state Treasury’s asset management company to stop purchasing Israeli bonds and formally asked Israel to buy back the state’s $215 million bond portfol",
+  "event": "texas-bonds"
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-30T08:07:59.000Z",
+  "title": "Russian strikes leave Ukraine’s Kryvyi Rih and Kharkiv without power, trapping 223 miners underground. Four injured in Kyiv.",
+  "excerpt": "Russian strikes left Kryvyi Rih completely without power overnight on December 30, said Oleksandr Vilkul, head of the city’s defense council.",
+  "event": "trapped-miners"
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-30T07:18:00.000Z",
+  "title": "Man charged with murder over Leverkusen building collapse",
+  "excerpt": "Eight people were killed when an apartment building in Leverkusen, north of Cologne, collapsed this week. One of the tenants now faces multiple charges of murder and attempted murder.",
+  "event": "leverkusen"
+ },
+ {
+  "source": "scmp-china",
+  "publishedAt": "2026-12-30T05:56:15.000Z",
+  "title": "Taiwanese F-16 fighters collide during training mission in the US",
+  "excerpt": "Taiwan’s air force confirmed on Wednesday that two of its F-16 Block 20 fighter jets had collided during a training mission in the United States, with all three pilots escaping safely. The accident, i",
+  "event": null
+ },
+ {
+  "source": "scmp-china",
+  "publishedAt": "2026-12-30T02:00:08.000Z",
+  "title": "Cuba, Iran and Venezuela: 3 US attacks and what they mean for China",
+  "excerpt": "The US air strikes on Cuba may not affect China directly but they do have implications for Beijing in defence, economic security and diplomacy, according to observers. The attack on a military facilit",
+  "event": null
+ },
+ {
+  "source": "the-intercept",
+  "publishedAt": "2026-12-29T23:29:28.000Z",
+  "title": "Selling Access to Trump’s Truth Social Appears Unconstitutional, Judge Finds",
+  "excerpt": "In response to a lawsuit brought by The Intercept, a federal judge said Truth Social likely violated the First and Fifth amendments. The post Selling Access to Trump’s Truth Social Appears Unconstitut",
+  "event": "truth-social"
+ },
+ {
+  "source": "scmp-china",
+  "publishedAt": "2026-12-29T22:00:04.000Z",
+  "title": "Musk, Zuckerberg, Altman and others to face US Congress AI hearing",
+  "excerpt": "America’s leading artificial intelligence executives, including Elon Musk, Mark Zuckerberg and Sam Altman, will testify before lawmakers in February amid global calls for the US and China to establish",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-29T21:51:20.000Z",
+  "title": "Widespread Power Outages Hit Odesa Ahead of New Year Ceasefire",
+  "excerpt": "Widespread power outages hit Odesa and the surrounding region during an air raid alert on Tuesday. Energy workers are prioritizing critical infrastructure as Ukraine braces for further Russian attacks",
+  "event": "ukraine-outages"
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-29T21:26:43.000Z",
+  "title": "Palestinian Christian leaders urge EU to halt illegal Israeli settlement expansion around Bethlehem",
+  "excerpt": "Palestinian Christian leaders and the mayor of Beit Sahour in the occupied West Bank urged the EU on Tuesday to intervene urgently to halt illegal Israeli settlement expansion around Bethlehem, warnin",
+  "event": "bethlehem-letter"
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-29T21:11:07.000Z",
+  "title": "Russia will raise tariffs on coffee, seafood, and sweets from ‘unfriendly’ countries in the new year",
+  "excerpt": "The Russian government has raised import duties on coffee, seafood, and confectionery from “unfriendly countries.” The order was published on Russia’s official legal information website.",
+  "event": "russia-tariffs"
+ },
+ {
+  "source": "meduza-en",
+  "publishedAt": "2026-12-29T20:09:10.000Z",
+  "title": "Mining giant Nornickel to run utilities in Russia’s freezing Arctic city of Dudinka, while some local children will be flown to Sochi for the holidays",
+  "excerpt": "Nornickel will take over running the municipal utilities in Dudinka, where crews have been working since December 22 to restore service after a major breakdown, Krasnoyarsk Krai Gov. Mikhail Kotyukov ",
+  "event": null
+ },
+ {
+  "source": "euromaidan-press",
+  "publishedAt": "2026-12-29T19:21:19.000Z",
+  "title": "Reuters: Arming Russia has made North Korea richer than ever, and hacking adds billions more. Its hackers stole record $6.95 billion in crypto in 2026",
+  "excerpt": "North Korea's share of global crypto theft jumps from 7% in 2020 to 83% in 2026.",
+  "event": null
+ },
+ {
+  "source": "moscow-times",
+  "publishedAt": "2026-12-29T15:33:46.000Z",
+  "title": "Heating Begins Returning to Arctic Town After Major Utilities Outage",
+  "excerpt": "Nearly the entire town of Dudinka was left without basic utilities in subzero temperatures following the infrastructure breakdown on Dec. 22.",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-29T15:00:00.000Z",
+  "title": "Trump Announces 1,400-POW Swap Between Ukraine, Russia",
+  "excerpt": "US President Donald Trump has announced on Truth Social that the final 1,400 prisoners of war (POWs) under the Abu Dhabi agreement – 700 from each side – will be exchanged in Belarus on Dec. 30-31, ca",
+  "event": "pow-swap"
+ },
+ {
+  "source": "the-lever",
+  "publishedAt": "2026-12-29T14:37:00.000Z",
+  "title": "Your 2027 Survival Guide: Why Everything Costs So Damn Much",
+  "excerpt": "From your electricity bill to your kids’ hockey league, here’s how corporate power is shaping the cost of American life — and what could change in 2027.",
+  "event": null
+ },
+ {
+  "source": "reason",
+  "publishedAt": "2026-12-29T13:01:26.000Z",
+  "title": "Switzerland Experiments With Legal Cocaine",
+  "excerpt": "A swiss flag on snowy mountains",
+  "event": null
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-29T12:43:04.000Z",
+  "title": "Iran says it seized 2 foreign vessels carrying 60,000 liters of smuggled fuel in Gulf of Oman",
+  "excerpt": "Iranian authorities seized two foreign vessels carrying 60,000 liters of allegedly smuggled diesel fuel in the Gulf of Oman and arrested 39 suspects, the country’s border guard commander said Tuesday,",
+  "event": null
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-29T12:27:24.000Z",
+  "title": "South Korean parliament extends deployment of anti-piracy unit near Hormuz",
+  "excerpt": "The South Korean parliament on Tuesday extended the deployment of its Cheonghae anti-piracy unit in waters south of Oman, near the Strait of Hormuz, Anadolu reports. The motion also includes expanding",
+  "event": null
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-29T11:48:41.000Z",
+  "title": "Trump’s Cuba strike does not mean America is leaving the Middle East",
+  "excerpt": "The explosions reported around Havana’s port on December 28 marked a sharp escalation in Washington’s campaign against Cuba. US warplanes struck military facilities and a naval shipyard, President Don",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-29T10:48:00.000Z",
+  "title": "Kyiv Region Faces Over 21 Hours Without Power",
+  "excerpt": "Emergency power outages remain in effect across Kyiv on Tuesday, Dec. 29, while residents in the surrounding Kyiv region face up to 21.5 hours without electricity under hourly schedules. State grid op",
+  "event": "ukraine-outages"
+ },
+ {
+  "source": "middle-east-monitor",
+  "publishedAt": "2026-12-29T10:32:35.000Z",
+  "title": "Israeli army kills 10-year-old Palestinian girl, blows up buildings in Gaza",
+  "excerpt": "Israeli army forces killed a 10-year-old Palestinian girl and blew up homes and other structures in the Gaza Strip, in fresh violations of a ceasefire agreement, a medical source and witnesses said Tu",
+  "event": null
+ },
+ {
+  "source": "scroll-india",
+  "publishedAt": "2026-12-29T09:58:53.000Z",
+  "title": "Tamil Nadu declares entire state drought-affected",
+  "excerpt": "This came against the background of a deficit in northeast monsoon rainfall and amid El Niño conditions.",
+  "event": null
+ },
+ {
+  "source": "deutsche-welle",
+  "publishedAt": "2026-12-29T06:24:00.000Z",
+  "title": "Germany news: Several still missing after Leverkusen building collapse",
+  "excerpt": "Rescuers are searching for several missing after an an apartment building in Leverkusen collapsed, killing at least two. The armed forces commissioner says Germany's military is still too weak.",
+  "event": "leverkusen"
+ },
+ {
+  "source": "iran-intl-en",
+  "publishedAt": "2026-12-29T01:41:29.000Z",
+  "title": "At least 53 tankers carrying Iranian oil remain off Iran’s coast, UANI says",
+  "excerpt": "At least 53 tankers carrying Iranian crude and other petroleum products remain off Iran’s coast under the US naval blockade, unchanged from five days earlier, US-based advocacy group United Against Nu",
+  "event": null
+ },
+ {
+  "source": "the-free-press",
+  "publishedAt": "2026-12-28T21:40:16.000Z",
+  "title": "Will the Cuba Strikes Embolden America’s Rivals?",
+  "excerpt": "The attack may herald a new age in which strong countries feel justified in assaulting weaker neighbors. That could put Europe and the Pacific at risk, writes Eli Lake.",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-28T17:13:22.000Z",
+  "title": "Russian Missile Entered Finland, Putin Says, Citing ‘Technical Malfunction’",
+  "excerpt": "Russian President Vladimir Putin admitted that the cruise missile shot down over Finland on Dec. 23 was Russian, attributing its flight into Finnish airspace to a technical fault, Finland’s presidenti",
+  "event": "finland-missile"
+ },
+ {
+  "source": "the-federalist",
+  "publishedAt": "2026-12-28T12:39:26.000Z",
+  "title": "Here Are 6 Ways To Avoid Sacrificing Your Humanity To AI",
+  "excerpt": "If you would like to push back against the bots while the powers that be debate data centers, here are a few simple ways to do so.",
+  "event": null
+ },
+ {
+  "source": "the-lever",
+  "publishedAt": "2026-12-28T11:34:00.000Z",
+  "title": "Your 2027 Survival Guide: Who’s Going To Stop Big Tech?",
+  "excerpt": "From the AI data centers invading American communities to the billionaires bankrolling Washington, here’s what you need to know about the coming fight to rein in our tech overlords.",
+  "event": null
+ },
+ {
+  "source": "kyiv-post",
+  "publishedAt": "2026-12-28T11:27:10.000Z",
+  "title": "Slovakia’s Fico Meets Putin in Kremlin, Criticizes EU Ban on Russian Energy",
+  "excerpt": "Slovak Prime Minister Robert Fico met Russian President Vladimir Putin in the Kremlin, their fifth meeting since Russia’s full-scale invasion of Ukraine. Fico told Putin he did not consider the EU’s d",
+  "event": "fico-moscow"
+ },
+ {
+  "source": "moscow-times",
+  "publishedAt": "2026-12-28T11:06:02.000Z",
+  "title": "Slovak PM Fico, Putin Discuss Ukraine and Energy Supplies in Moscow",
+  "excerpt": "Slovakia has sought to ​maintain ⁠political ties with Russia and has argued it would be too costly to wean ⁠itself ​off Russian energy supplies after ​building its infrastructure around them.",
+  "event": "fico-moscow"
+ },
+ {
+  "source": "scroll-india",
+  "publishedAt": "2026-12-28T10:12:05.000Z",
+  "title": "Six injured in shooting at gurdwara in California",
+  "excerpt": "One person has been detained in connection with the incident.",
+  "event": null
+ },
+ {
+  "source": "moscow-times",
+  "publishedAt": "2026-12-28T09:45:21.000Z",
+  "title": "Putin Blames ‘Technical Malfunction’ for Missile Entering Finland in Call With Finnish President",
+  "excerpt": "Authorities said it would take time to analyze the components, and final results were not expected immediately.",
+  "event": "finland-missile"
+ }
+]
