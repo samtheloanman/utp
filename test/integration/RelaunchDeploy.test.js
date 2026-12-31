@@ -6,7 +6,7 @@ import relaunch from "../../scripts/lib/deploy-relaunch.cjs";
 import { DAY, e, mintPass, rewardTree } from "../helpers/relaunch.js";
 const { ethers } = hre;
 const { verifyCore } = core;
-const { deployRelaunch, verifyRelaunch } = relaunch;
+const { deployRelaunch, verifyRelaunch, testnetParams } = relaunch;
 
 describe("Relaunch deployment (deployRelaunch)", function () {
     let deployer, attestor, poster, steward, v1, v2, member, dev, partner;
@@ -119,5 +119,26 @@ describe("Relaunch deployment (deployRelaunch)", function () {
         await pass(steward, token, "unlockTransfers", []);
         await pass(steward, liquidityVault, "release", [partner.address, e(1)]);
         expect(await token.balanceOf(partner.address)).to.equal(e(11));
+    });
+
+    it("builds testnet parameters only from complete, valid and separate roles", async function () {
+        const now = 1_800_000_000;
+        const env = {
+            HUMANPASS_ATTESTOR_ADDRESS: attestor.address,
+            ROOT_POSTER_ADDRESS: poster.address,
+            GUARDIAN_ADDRESS: v1.address,
+            STEWARD_ADDRESSES: `${steward.address}, ${v2.address}`,
+            MAX_PER_CLAIM_UTP: "1000",
+        };
+        const build = (over) => () => testnetParams(ethers, { ...env, ...over }, deployer.address, now);
+
+        const p = build({})();
+        expect(p.stewards).to.deep.equal([steward.address, v2.address]);
+        expect(p.maxPerClaim).to.equal(e(1000));
+        expect(p.stewardExpiry).to.equal(now + 90 * DAY);
+
+        for (const name of Object.keys(env)) expect(build({ [name]: "" }), name).to.throw(`Missing ${name}`);
+        expect(build({ STEWARD_ADDRESSES: "veda" })).to.throw("not a valid address");
+        expect(build({ GUARDIAN_ADDRESS: deployer.address })).to.throw("four different accounts");
     });
 });

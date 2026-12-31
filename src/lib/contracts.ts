@@ -28,6 +28,8 @@ export interface ResolvedDaoChainConfig {
   governorAddress: Address | null;
   timelockAddress: Address | null;
   tokenAddress: Address | null;
+  /** Set only for the relaunched DAO, where votes are HumanPasses (one person, one vote). */
+  humanPassAddress: Address | null;
   appConfigAddress: Address | null;
   isConfigured: boolean;
 }
@@ -36,6 +38,7 @@ export interface DeploymentAddressesInput {
   GovernancePlugin?: string | null;
   UtPTimelock?: string | null;
   UTPToken?: string | null;
+  HumanPass?: string | null;
   AppConfig?: string | null;
 }
 
@@ -110,6 +113,9 @@ export function resolveDaoChainConfig(
   const tokenAddress = normalizeAddress(
     env.NEXT_PUBLIC_UTP_TOKEN_ADDRESS || env.UTP_TOKEN_ADDRESS || manifestContracts?.UTPToken
   );
+  const humanPassAddress = normalizeAddress(
+    env.NEXT_PUBLIC_HUMANPASS_ADDRESS || env.HUMANPASS_ADDRESS || manifestContracts?.HumanPass
+  );
   const appConfigAddress = normalizeAddress(
     env.NEXT_PUBLIC_APP_CONFIG_ADDRESS || env.APP_CONFIG_ADDRESS || manifestContracts?.AppConfig
   );
@@ -121,6 +127,7 @@ export function resolveDaoChainConfig(
     governorAddress,
     timelockAddress,
     tokenAddress,
+    humanPassAddress,
     appConfigAddress,
     isConfigured: Boolean(governorAddress),
   };
