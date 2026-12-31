@@ -70,6 +70,20 @@ Set already: `DEPLOYER_PRIVATE_KEY`, `GUARDIAN_ADDRESS`, `RSK_TESTNET_RPC_URL`, 
 `NEXT_PUBLIC_HUMANPASS_ADDRESS` must be the new contract. If the key, contract or chain do not match,
 `/api/dao/attest` returns 503 and the tester's single attestation is not used up. Whether these are set was not checked.
 
+**Point governance at the new contracts in the same change.** Any of these left unset falls back to the
+November DAO in `rskTestnet.json` (`src/lib/contracts.ts`), where new testers cannot vote:
+
+| Vercel variable | Name in `rskTestnet-relaunch.json` |
+|---|---|
+| `NEXT_PUBLIC_GOVERNOR_ADDRESS` | `GovernancePlugin` |
+| `NEXT_PUBLIC_TIMELOCK_ADDRESS` | `UtPTimelock` |
+| `NEXT_PUBLIC_APP_CONFIG_ADDRESS` | `AppConfig` |
+| `NEXT_PUBLIC_HUMANPASS_ADDRESS` | `HumanPass` |
+| `NEXT_PUBLIC_UTP_TOKEN_ADDRESS` | `UTPGenesisToken` |
+
+`NEXT_PUBLIC_*` values are fixed at build time, so redeploy after setting them. Then check that `/governance`
+shows the new governor address.
+
 ## 5. Accepted risk to sign off: wallets are not proven (owner)
 
 The API does not ask testers to prove they control the wallet they name:
@@ -91,5 +105,5 @@ Before open enrolment, require a signed message (EIP-191) from the wallet. That 
 4. Commit `rskTestnet-relaunch.json` from the workflow artifact, and set the Vercel values in section 4.
 5. Smoke test: mint one HumanPass and cast one vote on `unitingthepeople.org`.
 
-Undoing a deploy: contracts cannot be removed. Point the Vercel address back to its previous value; the
+Undoing a deploy: contracts cannot be removed. Point all five Vercel addresses back to their previous values and redeploy; the
 November DAO stays recorded in `rskTestnet.json`.
