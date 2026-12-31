@@ -27,7 +27,7 @@ const ID2 = '660e8400-e29b-41d4-a716-446655440000';
 const AT = '2026-12-30T10:00:00.123456+00:00';
 const row = (over = {}) => ({
   id: ID, url: 'https://example.org/a', source_id: 'propublica', lens: 'center_investigative', title: 'T',
-  raw_excerpt: 'Own words', thumbnail_url: null, topic_slug: 'topic-a', published_at: AT, updated_at: AT, comment_count: 2, ...over,
+  raw_excerpt: 'Own words', thumbnail_url: null, topic_slug: 'topic-a', event_id: ID2, published_at: AT, updated_at: AT, comment_count: 2, ...over,
 });
 const get = (path: string) => new NextRequest(`http://localhost${path}`);
 
@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('GET /api/stories', () => {
   it('returns stories with real coverage and a cursor that continues the list', async () => {
     rpc.mockImplementation((name: string) =>
-      name === 'topic_coverage'
+      name === 'event_coverage'
         ? { data: [{ ...row(), source_id: 'the-lever', url: 'https://example.org/lever' }], error: null }
         : { data: [row(), row({ id: ID2 })], error: null },
     );
@@ -49,7 +49,7 @@ describe('GET /api/stories', () => {
     expect(body.stories[0]).toMatchObject({ id: ID, commentCount: 2, totalSources: 2, countsByLens: { left: 1, center: 1 } });
 
     await listGet(get(`/api/stories?limit=1&cursor=${body.nextCursor}`));
-    expect(rpc).toHaveBeenLastCalledWith('topic_coverage', expect.anything());
+    expect(rpc).toHaveBeenLastCalledWith('event_coverage', { p_event_ids: [ID2] });
     expect(rpc).toHaveBeenCalledWith('list_stories', expect.objectContaining({ p_before_at: AT, p_before_id: ID, p_limit: 2 }));
   });
 
@@ -70,7 +70,7 @@ describe('GET /api/stories', () => {
     expect((await one('nope')).status).toBe(400);
     rpc.mockReturnValue({ data: [], error: null });
     expect((await one(ID)).status).toBe(404);
-    rpc.mockReturnValue({ data: [row({ topic_slug: null })], error: null });
+    rpc.mockReturnValue({ data: [row({ event_id: null })], error: null });
     expect((await (await one(ID)).json()).story).toMatchObject({ id: ID, totalSources: 1, isBlindspot: false });
   });
 });
@@ -90,9 +90,16 @@ describe('GET /api/stories/ingest', () => {
     expect(fetchIndependentNews).not.toHaveBeenCalled();
 
     fetchIndependentNews.mockResolvedValue({ items: [], activeSourceCount: 3, failedSourceCount: 1 });
-    serviceRpc.mockResolvedValue({ data: 0, error: null });
+    const recent = [1, 2].map((n) => ({
+      id: `story-${n}`, title: 'Ferry sinks near Lagos harbour', raw_excerpt: 'Rescuers searched the harbour.',
+      published_at: new Date(Date.now() - (3 - n) * 60_000).toISOString(), event_id: null,
+    }));
+    serviceRpc.mockImplementation(async (name: string) => ({ data: name === 'recent_stories' ? recent : 2, error: null }));
     expect(await (await call('Bearer cron-test')).json()).toEqual({
-      fetched: 0, written: 0, activeSourceCount: 3, failedSourceCount: 1,
+      fetched: 0, written: 0, regrouped: 2, activeSourceCount: 3, failedSourceCount: 1,
+    });
+    expect(serviceRpc).toHaveBeenLastCalledWith('set_story_events', {
+      p_rows: [{ id: 'story-1', event_id: 'story-1' }, { id: 'story-2', event_id: 'story-1' }],
     });
     serviceRpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'x' } });
     expect((await call('Bearer cron-test')).status).toBe(500);

@@ -20,7 +20,7 @@ export interface CoverageExcerpt {
   excerpt: string;
 }
 
-/** Outlets that covered the same topic in the last seven days, one story each. */
+/** Outlets that covered the same event within 72 hours, one story each. */
 export interface StoryCoverage {
   totalSources: number;
   countsByLens: Record<LensGroup, number>;
@@ -40,6 +40,8 @@ export interface StoryDto extends StoryCoverage {
   rawExcerpt: string;
   thumbnailUrl: string | null;
   topicSlug: string | null;
+  /** Shared by stories about the same event, so a feed can show them as one card. Null when there is no other. */
+  eventId: string | null;
   commentCount: number;
   publishedAt: string;
   updatedAt: string;

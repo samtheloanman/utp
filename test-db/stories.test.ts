@@ -93,17 +93,30 @@ describe('stories', () => {
     expect(new Set(seen).size).toBe(7);
   });
 
-  it('reports the latest story per outlet for a topic, from the last seven days', async () => {
-    const topic = `t-${randomUUID()}`;
-    const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
-    await ingest([
-      story({ topic_slug: topic, title: 'older', published_at: daysAgo(2) }),
-      story({ topic_slug: topic, title: 'newer', published_at: daysAgo(1) }),
-      story({ topic_slug: topic, title: 'expired', source_id: 'the-lever', published_at: daysAgo(8) }),
-    ]);
+  it('reports the latest story per outlet for an event, and lets only the ingest job set events', async () => {
+    const [alice] = await makeUsers(1);
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const rows = [
+      story({ title: 'older', published_at: hoursAgo(2) }),
+      story({ title: 'newer', published_at: hoursAgo(1) }),
+      story({ title: 'other outlet', source_id: 'the-lever' }),
+      story({ title: 'other event' }),
+    ];
+    await ingest(rows);
+    const ids = await Promise.all(rows.map((r) => storyId(r.url)));
+    const assign = `SELECT public.set_story_events('${JSON.stringify(ids.slice(0, 3).map((id) => ({ id, event_id: ids[0] })))}');`;
+    for (const who of [asAnon, asUser(alice)]) {
+      await expect(sql(who + assign)).rejects.toThrow(/permission denied/);
+      await expect(sql(who + `SELECT public.recent_stories(1);`)).rejects.toThrow(/permission denied/);
+    }
+    expect(await sql(asService + assign)).toEqual(['3']);
+    expect(await sql(asService + assign)).toEqual(['0']);
     expect(
-      await sql(asAnon + `SELECT x->>'title' FROM jsonb_array_elements(public.topic_coverage(ARRAY['${topic}'])) x;`),
-    ).toEqual(['newer']);
+      await sql(asAnon + `SELECT x->>'title' FROM jsonb_array_elements(public.event_coverage(ARRAY['${ids[0]}']::uuid[])) x ORDER BY 1;`),
+    ).toEqual(['newer', 'other outlet']);
+    expect(
+      await sql(asService + `SELECT x->>'event_id' FROM jsonb_array_elements(public.recent_stories(1)) x WHERE x->>'id' = '${ids[2]}';`),
+    ).toEqual([ids[0]]);
   });
 });
 
@@ -149,6 +162,18 @@ describe('comment threads', () => {
     // Hiding a comment hides its replies too.
     await sql(`UPDATE public.proposal_comments SET status = 'hidden' WHERE id = '${top}';`);
     expect(await sql(replies)).toEqual([]);
+    expect(await sql(asAnon + `SELECT comment_count FROM public.list_stories(p_id => '${id}');`)).toEqual(['0']);
+  });
+
+  it('hides replies to a hidden comment from the older list function too', async () => {
+    const [alice, bob] = await makeUsers(2);
+    const id = await makeIssue();
+    const [top] = await sql(asUser(alice) + `SELECT public.add_comment('top', '${id}')->>'id';`);
+    await sql(asUser(bob) + `SELECT public.add_comment('reply', '${id}', p_parent_id => '${top}');`);
+    const list = asAnon + `SELECT body FROM public.list_proposal_comments('${id}');`;
+    expect(await sql(list)).toEqual(['top', 'reply']);
+    await sql(`UPDATE public.proposal_comments SET status = 'pending' WHERE id = '${top}';`);
+    expect(await sql(list)).toEqual([]);
   });
 
   it('needs exactly one thread, a signed-in caller and shares one rate limit across threads', async () => {

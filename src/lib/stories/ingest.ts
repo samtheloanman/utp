@@ -50,7 +50,7 @@ function regionFits(region: RegExp | undefined, title: string, outletRegion: str
 /**
  * Files a story under a regional topic only when the title fits the region and names a
  * subject, the text names at least two subjects, and no other topic matches as well.
- * Anything less certain stays without a topic, because topics decide the coverage counts.
+ * Anything less certain stays without a topic.
  */
 export function matchTopic(title: string, excerpt: string, outletRegion: string): string | null {
   const text = `${title} ${excerpt}`;

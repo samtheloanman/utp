@@ -7,7 +7,7 @@
 --   * Comment lists page by (created_at, id). The old list stopped at 200.
 --   * Hot topics count real votes and visible comments inside a time window.
 --
--- Rollback: restore add_proposal_comment and moderation_queue from
+-- Rollback: restore add_proposal_comment, list_proposal_comments and moderation_queue from
 -- 20261207000000, drop the new functions, delete comments with a story_id or
 -- parent_id, then drop those columns and the stories table.
 
@@ -23,12 +23,15 @@ CREATE TABLE public.stories (
     raw_excerpt text NOT NULL DEFAULT '' CHECK (length(raw_excerpt) <= 1000),
     thumbnail_url text CHECK (thumbnail_url ~ '^https?://'),
     topic_slug text,
+    -- Shared by stories about the same event; null when no other story matches.
+    event_id uuid,
     published_at timestamptz NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_stories_latest ON public.stories (published_at DESC, id DESC);
 CREATE INDEX idx_stories_topic ON public.stories (topic_slug, published_at DESC, id DESC) WHERE topic_slug IS NOT NULL;
+CREATE INDEX idx_stories_event ON public.stories (event_id, source_id, published_at DESC, id DESC) WHERE event_id IS NOT NULL;
 ALTER TABLE public.stories ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.stories FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.stories TO anon, authenticated;
@@ -62,15 +65,41 @@ BEGIN
     RETURN v_written;
 END $$;
 
--- The latest story per outlet for each topic, over the last seven days.
-CREATE FUNCTION public.topic_coverage(p_slugs text[]) RETURNS jsonb
+-- Everything the ingest needs to group recent stories into events, as one value so
+-- the API's row limit cannot cut it short.
+CREATE FUNCTION public.recent_stories(p_hours integer) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    SELECT coalesce(jsonb_agg(r), '[]'::jsonb) FROM (
+        SELECT s.id, s.title, s.raw_excerpt, s.published_at, s.event_id
+          FROM public.stories s
+         WHERE s.published_at > now() - make_interval(hours => p_hours)
+         ORDER BY s.published_at DESC, s.id DESC
+         LIMIT 3000
+    ) r;
+$$;
+
+-- Stores which event each story belongs to: [{id, event_id}], null for none.
+CREATE FUNCTION public.set_story_events(p_rows jsonb) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+    v_changed integer;
+BEGIN
+    UPDATE public.stories s SET event_id = r.event_id
+      FROM jsonb_to_recordset(p_rows) AS r(id uuid, event_id uuid)
+     WHERE s.id = r.id AND s.event_id IS DISTINCT FROM r.event_id;
+    GET DIAGNOSTICS v_changed = ROW_COUNT;
+    RETURN v_changed;
+END $$;
+
+-- The latest story per outlet for each event.
+CREATE FUNCTION public.event_coverage(p_event_ids uuid[]) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
     SELECT coalesce(jsonb_agg(c), '[]'::jsonb) FROM (
-        SELECT DISTINCT ON (s.topic_slug, s.source_id)
-               s.topic_slug, s.source_id, s.lens, s.url, s.title, s.raw_excerpt, s.published_at
+        SELECT DISTINCT ON (s.event_id, s.source_id)
+               s.event_id, s.source_id, s.url, s.title, s.raw_excerpt
           FROM public.stories s
-         WHERE s.topic_slug = ANY (p_slugs[1:50]) AND s.published_at > now() - interval '7 days'
-         ORDER BY s.topic_slug, s.source_id, s.published_at DESC, s.id DESC
+         WHERE s.event_id = ANY (p_event_ids[1:50])
+         ORDER BY s.event_id, s.source_id, s.published_at DESC, s.id DESC
     ) c;
 $$;
 
@@ -83,6 +112,14 @@ ALTER TABLE public.proposal_comments
 CREATE INDEX idx_proposal_comments_page ON public.proposal_comments (proposal_id, created_at, id) WHERE parent_id IS NULL;
 CREATE INDEX idx_story_comments_page ON public.proposal_comments (story_id, created_at, id);
 CREATE INDEX idx_comment_replies_page ON public.proposal_comments (parent_id, created_at, id);
+
+-- A reply is public only while the comment it answers is.
+CREATE FUNCTION private.parent_is_visible(p_parent_id uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+    SELECT p_parent_id IS NULL
+        OR EXISTS (SELECT 1 FROM public.proposal_comments c WHERE c.id = p_parent_id AND c.status = 'visible');
+$$;
+REVOKE ALL ON FUNCTION private.parent_is_visible(uuid) FROM PUBLIC;
 
 CREATE FUNCTION public.add_comment(
     p_body text, p_proposal_id uuid DEFAULT NULL, p_story_id uuid DEFAULT NULL, p_parent_id uuid DEFAULT NULL
@@ -136,6 +173,24 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     SELECT public.add_comment(p_body, p_proposal_id);
 $$;
 
+-- Also kept for them; now without replies to a hidden comment.
+CREATE OR REPLACE FUNCTION public.list_proposal_comments(p_proposal_id uuid)
+RETURNS TABLE (id uuid, body text, created_at timestamptz, author_name text, is_mine boolean, status text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    SELECT c.id, c.body, c.created_at,
+           coalesce(nullif(btrim(up.username), ''), 'Member') AS author_name,
+           c.author_id = (SELECT auth.uid()) AS is_mine,
+           c.status
+      FROM public.proposal_comments c
+      JOIN public.civic_proposals p ON p.id = c.proposal_id AND p.status IN ('active', 'closed', 'promoted_to_dao')
+      LEFT JOIN public.user_profiles up ON up.id = c.author_id
+     WHERE c.proposal_id = p_proposal_id
+       AND (c.status = 'visible' OR c.author_id = (SELECT auth.uid()))
+       AND private.parent_is_visible(c.parent_id)
+     ORDER BY c.created_at
+     LIMIT 200;
+$$;
+
 -- One page of a thread, oldest first. Without p_parent_id: top-level comments.
 -- With it: that comment's replies. Pass the last row's created_at and id to continue.
 CREATE FUNCTION public.list_comments(
@@ -158,9 +213,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
        AND (c.proposal_id IS NULL OR EXISTS (
             SELECT 1 FROM public.civic_proposals p
              WHERE p.id = c.proposal_id AND p.status IN ('active', 'closed', 'promoted_to_dao')))
-       AND (p_parent_id IS NULL OR EXISTS (
-            SELECT 1 FROM public.proposal_comments parent
-             WHERE parent.id = p_parent_id AND parent.status = 'visible'))
+       AND private.parent_is_visible(p_parent_id)
        AND (p_after_at IS NULL OR (c.created_at, c.id) > (p_after_at, p_after_id))
      ORDER BY c.created_at, c.id
      LIMIT least(greatest(p_limit, 1), 201);
@@ -172,11 +225,12 @@ CREATE FUNCTION public.list_stories(
     p_limit integer DEFAULT 20, p_id uuid DEFAULT NULL
 ) RETURNS TABLE (
     id uuid, url text, source_id text, lens text, title text, raw_excerpt text, thumbnail_url text,
-    topic_slug text, published_at timestamptz, updated_at timestamptz, comment_count bigint)
+    topic_slug text, event_id uuid, published_at timestamptz, updated_at timestamptz, comment_count bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     SELECT s.id, s.url, s.source_id, s.lens, s.title, s.raw_excerpt, s.thumbnail_url,
-           s.topic_slug, s.published_at, s.updated_at,
-           (SELECT count(*) FROM public.proposal_comments c WHERE c.story_id = s.id AND c.status = 'visible')
+           s.topic_slug, s.event_id, s.published_at, s.updated_at,
+           (SELECT count(*) FROM public.proposal_comments c 
+             WHERE c.story_id = s.id AND c.status = 'visible' AND private.parent_is_visible(c.parent_id))
       FROM public.stories s
      WHERE (p_id IS NULL OR s.id = p_id)
        AND (p_topic IS NULL OR s.topic_slug = p_topic)
@@ -199,6 +253,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
         SELECT c.proposal_id AS id, count(*) AS n
           FROM public.proposal_comments c, since
          WHERE c.created_at > since.at AND c.status = 'visible' AND c.proposal_id IS NOT NULL
+           AND private.parent_is_visible(c.parent_id)
          GROUP BY c.proposal_id
     )
     SELECT p.id, p.title, p.category, coalesce(v.n, 0), coalesce(t.n, 0)
@@ -247,13 +302,17 @@ END $$;
 
 -- 5. Who may call what -------------------------------------------------------------
 REVOKE ALL ON FUNCTION public.ingest_stories(jsonb) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.topic_coverage(text[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.recent_stories(integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_story_events(jsonb) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.event_coverage(uuid[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.add_comment(text, uuid, uuid, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.list_comments(uuid, uuid, uuid, timestamptz, uuid, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.list_stories(text, timestamptz, uuid, integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.hot_topics(integer, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.ingest_stories(jsonb) TO service_role;
-GRANT EXECUTE ON FUNCTION public.topic_coverage(text[]) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.recent_stories(integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.set_story_events(jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.event_coverage(uuid[]) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.add_comment(text, uuid, uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.list_comments(uuid, uuid, uuid, timestamptz, uuid, integer) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.list_stories(text, timestamptz, uuid, integer, uuid) TO anon, authenticated;

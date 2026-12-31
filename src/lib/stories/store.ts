@@ -9,6 +9,7 @@ interface StoryRow extends CoverageRow {
   lens: EditorialLens;
   thumbnail_url: string | null;
   topic_slug: string | null;
+  event_id: string | null;
   published_at: string;
   updated_at: string;
   comment_count: number;
@@ -23,13 +24,13 @@ async function callRpc<T>(name: string, args: Record<string, unknown>): Promise<
 }
 
 async function withCoverage(rows: StoryRow[]): Promise<StoryDto[]> {
-  const slugs = [...new Set(rows.flatMap((r) => r.topic_slug ?? []))];
-  const related = slugs.length
-    ? await callRpc<CoverageRow & { topic_slug: string }>('topic_coverage', { p_slugs: slugs })
+  const events = [...new Set(rows.flatMap((r) => r.event_id ?? []))];
+  const related = events.length
+    ? await callRpc<CoverageRow & { event_id: string }>('event_coverage', { p_event_ids: events })
     : [];
   return rows.map((row) => ({
     // The story itself always counts for its outlet, even when the outlet has a newer one.
-    ...buildCoverage([row, ...related.filter((r) => r.topic_slug === row.topic_slug)]),
+    ...buildCoverage([row, ...related.filter((r) => r.event_id === row.event_id)]),
     id: row.id,
     title: row.title,
     url: row.url,
@@ -39,6 +40,7 @@ async function withCoverage(rows: StoryRow[]): Promise<StoryDto[]> {
     rawExcerpt: row.raw_excerpt,
     thumbnailUrl: row.thumbnail_url,
     topicSlug: row.topic_slug,
+    eventId: row.event_id,
     commentCount: Number(row.comment_count),
     publishedAt: row.published_at,
     updatedAt: row.updated_at,
