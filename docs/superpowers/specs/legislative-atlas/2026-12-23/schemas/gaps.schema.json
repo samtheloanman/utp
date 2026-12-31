@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://utp.local/schemas/legislative-atlas/gaps.schema.json",
+  "title": "Legislative Atlas Gap / Unresolved Item Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "gap_id",
+    "roster_id",
+    "endpoint_id",
+    "category",
+    "severity",
+    "summary",
+    "evidence",
+    "remediation",
+    "blocks_pilot"
+  ],
+  "properties": {
+    "gap_id": { "type": "string", "minLength": 3 },
+    "roster_id": { "type": ["string", "null"] },
+    "endpoint_id": { "type": ["string", "null"] },
+    "category": {
+      "type": "string",
+      "enum": [
+        "prod_db_state_unknown",
+        "auth_key_missing",
+        "stale_archived_endpoint",
+        "blocked_or_403",
+        "endpoint_error",
+        "unmapped_roster_jurisdiction",
+        "reuse_terms_unresolved",
+        "capability_missing_text_or_calendar",
+        "upstream_data_defect",
+        "eval_corpus_not_built"
+      ]
+    },
+    "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+    "summary": { "type": "string", "minLength": 5 },
+    "evidence": { "type": "string", "minLength": 5 },
+    "remediation": { "type": "string", "minLength": 5 },
+    "blocks_pilot": { "type": "boolean" }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "client": "lacounty",
+  "note": "Sanitized public metadata excerpt only; no full text or attachments.",
+  "items": [
+    {
+      "MatterId": 120261,
+      "MatterFile": "26-7139",
+      "MatterTypeName": "ComAdjournments",
+      "MatterStatusName": "Filed",
+      "MatterIntroDate": "2026-12-01T00:00:00",
+      "MatterLastModifiedUtc": "2026-12-23T00:50:24.51",
+      "MatterBodyName": "Fish and Wildlife Commission"
+    },
+    {
+      "MatterId": 120259,
+      "MatterFile": "26-7137",
+      "MatterTypeName": "ComAdministrative",
+      "MatterStatusName": "Filed",
+      "MatterIntroDate": "2026-12-01T00:00:00",
+      "MatterLastModifiedUtc": "2026-12-23T00:47:20.477",
+      "MatterBodyName": "Fish and Wildlife Commission"
+    },
+    {
+      "MatterId": 120258,
+      "MatterFile": "26-7136",
+      "MatterTypeName": "ComReport",
+      "MatterStatusName": "Filed",
+      "MatterIntroDate": "2026-12-01T00:00:00",
+      "MatterLastModifiedUtc": "2026-12-23T00:46:15.94",
+      "MatterBodyName": "Fish and Wildlife Commission"
+    }
+  ]
+}

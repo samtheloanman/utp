@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://utp.local/schemas/legislative-atlas/probes.schema.json",
+  "title": "Legislative Atlas Probe Record (PROMPT.md Minimum Contract)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "probe_id",
+    "endpoint_id",
+    "attempted_at_utc",
+    "sanitized_request",
+    "final_url",
+    "http_status",
+    "transport_error",
+    "content_type",
+    "parse_result",
+    "identity_evidence_url",
+    "sample_external_id",
+    "sample_detail_url",
+    "record_count",
+    "newest_action_at",
+    "newest_modified_at",
+    "completeness",
+    "outcome",
+    "error_reason",
+    "evidence_digest",
+    "retry_after"
+  ],
+  "properties": {
+    "probe_id": { "type": "string", "minLength": 3 },
+    "endpoint_id": { "type": "string", "minLength": 3 },
+    "attempted_at_utc": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T" },
+    "sanitized_request": { "type": "string", "pattern": "^(GET|HEAD) https://" },
+    "final_url": { "type": ["string", "null"] },
+    "http_status": { "type": ["integer", "null"], "minimum": 100, "maximum": 599 },
+    "transport_error": { "type": ["string", "null"] },
+    "content_type": { "type": ["string", "null"] },
+    "parse_result": {
+      "type": "string",
+      "enum": ["valid_json_array", "valid_json_object", "valid_xml", "valid_html", "login_page_detected", "empty_array", "parse_error", "not_parsed"]
+    },
+    "identity_evidence_url": { "type": ["string", "null"] },
+    "sample_external_id": { "type": ["string", "null"] },
+    "sample_detail_url": { "type": ["string", "null"] },
+    "record_count": { "type": ["integer", "null"], "minimum": 0 },
+    "newest_action_at": { "type": ["string", "null"] },
+    "newest_modified_at": { "type": ["string", "null"] },
+    "completeness": {
+      "type": "string",
+      "enum": ["bounded_sample", "full_listing", "empty_valid", "partial_stale", "none", "unknown"]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "verified_live",
+        "verified_stale_archived",
+        "auth_needed",
+        "blocked",
+        "timeout",
+        "identity_mismatch",
+        "unsupported_capability",
+        "no_evidence_found",
+        "http_error",
+        "untested"
+      ]
+    },
+    "error_reason": { "type": ["string", "null"] },
+    "evidence_digest": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+    "retry_after": { "type": ["string", "null"] }
+  }
+}
