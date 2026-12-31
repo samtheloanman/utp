@@ -12,8 +12,8 @@ describe('HERO_VIDEO_REELS catalog', () => {
     for (const reel of HERO_VIDEO_REELS) {
       expect(reel.videoSrc).toMatch(/^\/videos\/reels\/reel-0[1-5]-[a-z0-9-]+\.mp4$/);
       expect(reel.posterSrc).toMatch(/^\/videos\/posters\/reel-0[1-5]-[a-z0-9-]+\.jpg$/);
-      expect(reel.durationSec).toBeGreaterThanOrEqual(10);
-      expect(reel.durationSec).toBeLessThanOrEqual(30);
+      expect(reel.durationSec).toBeGreaterThanOrEqual(30);
+      expect(reel.durationSec).toBeLessThanOrEqual(60);
       expect(reel.captions.length).toBeGreaterThanOrEqual(4);
       expect(reel.sourceClips.length).toBeGreaterThanOrEqual(2);
       for (const clip of reel.sourceClips) {
