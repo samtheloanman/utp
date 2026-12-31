@@ -112,6 +112,10 @@ ALTER TABLE public.proposal_comments
 CREATE INDEX idx_proposal_comments_page ON public.proposal_comments (proposal_id, created_at, id) WHERE parent_id IS NULL;
 CREATE INDEX idx_story_comments_page ON public.proposal_comments (story_id, created_at, id);
 CREATE INDEX idx_comment_replies_page ON public.proposal_comments (parent_id, created_at, id);
+CREATE INDEX IF NOT EXISTS idx_vote_events_created_ballot_voter ON public.vote_events (created_at DESC, ballot_id, voter_commitment);
+CREATE INDEX IF NOT EXISTS idx_proposal_comments_visible_created_proposal ON public.proposal_comments (created_at DESC, proposal_id, parent_id) WHERE status = 'visible' AND proposal_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_story_comments_visible ON public.proposal_comments (story_id, parent_id) WHERE status = 'visible';
+CREATE INDEX IF NOT EXISTS idx_comment_replies_visible ON public.proposal_comments (parent_id) WHERE status = 'visible';
 
 -- A reply is public only while the comment it answers is.
 CREATE FUNCTION private.parent_is_visible(p_parent_id uuid) RETURNS boolean

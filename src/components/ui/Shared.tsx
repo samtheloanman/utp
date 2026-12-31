@@ -298,6 +298,7 @@ const DESKTOP_NAV_LINKS = [
   { href: '/learn', label: 'Learn', icon: 'book', section: 'Civic Tools' },
   { href: '/verify', label: 'Verify', icon: 'shield', section: 'Civic Tools' },
   { href: '/propose', label: 'Propose', icon: 'bolt', section: 'Civic Tools' },
+  { href: '/get-involved', label: 'Get involved', icon: 'spark', section: 'Civic Tools' },
 ] as const;
 
 export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (q: string) => void, onHome?: () => void }) {
