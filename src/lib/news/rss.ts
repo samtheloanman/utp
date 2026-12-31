@@ -1,4 +1,12 @@
-import { NEWS_SOURCES, type NewsSource, type NewsTier } from './sources';
+import {
+  getIndependentSources,
+  type EditorialLens,
+  type FeedFormat,
+  type FundingModel,
+  type NewsSource,
+  type NewsTier,
+} from './sources';
+import { verifySourceMediaRelevance } from './thumbnails';
 
 export interface NewsItem {
   id: string;
@@ -10,6 +18,11 @@ export interface NewsItem {
   tier: NewsTier;
   region: string;
   summary: string;
+  format?: FeedFormat;
+  editorialLens?: EditorialLens;
+  fundingModel?: FundingModel;
+  videoId?: string;
+  thumbnailUrl?: string;
 }
 
 export interface NewsFeedResult {
@@ -29,7 +42,7 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
 }
 
-function cleanText(input: string, maxLen = 280): string {
+function cleanText(input: string, maxLen = 360): string {
   const plain = decodeHtmlEntities(input)
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
@@ -48,7 +61,8 @@ function isSafeHttpUrl(raw: string): boolean {
 }
 
 function extractTag(block: string, tagName: string): string {
-  const re = new RegExp(`<${tagName}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+  const escaped = tagName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, 'i');
   const match = block.match(re);
   return match ? match[1].trim() : '';
 }
@@ -60,6 +74,31 @@ function extractAtomLink(block: string): string {
     block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
   if (attrMatch?.[1]) return attrMatch[1].trim();
   return extractTag(block, 'link');
+}
+
+function extractThumbnail(block: string, videoId: string | undefined, title: string): string | undefined {
+  const candidates: string[] = [];
+  if (videoId) {
+    candidates.push(`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`);
+  }
+  const patterns = [
+    /<media:thumbnail[^>]*url=["']([^"']+)["'][^>]*\/?>/i,
+    /<media:content[^>]*medium=["']image["'][^>]*url=["']([^"']+)["'][^>]*\/?>/i,
+    /<media:content[^>]*url=["']([^"']+\.(?:jpg|jpeg|png|webp)(?:\?[^"']*)?)["'][^>]*\/?>/i,
+    /<enclosure[^>]*type=["']image\/[^"']+["'][^>]*url=["']([^"']+)["'][^>]*\/?>/i,
+    /<enclosure[^>]*url=["']([^"']+)["'][^>]*type=["']image\/[^"']+["'][^>]*\/?>/i,
+    /<img[^>]*src=["']([^"']+)["'][^>]*>/i,
+  ];
+  for (const re of patterns) {
+    const m = block.match(re);
+    if (m?.[1]) candidates.push(decodeHtmlEntities(m[1]).trim());
+  }
+  for (const url of candidates) {
+    if (!isSafeHttpUrl(url)) continue;
+    const verified = verifySourceMediaRelevance(url, title);
+    if (verified.isRelevant && verified.sanitizedUrl) return verified.sanitizedUrl;
+  }
+  return undefined;
 }
 
 function normalizeDate(raw: string): string {
@@ -77,11 +116,15 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
     if (items.length >= limit) break;
 
     const rawTitle = extractTag(block, 'title');
-    const rawLink = rssBlocks.length > 0 ? extractTag(block, 'link') : extractAtomLink(block);
+    const videoId = extractTag(block, 'yt:videoId') || undefined;
+    const rawLink =
+      rssBlocks.length > 0
+        ? extractTag(block, 'link')
+        : extractAtomLink(block) || (videoId ? `https://www.youtube.com/watch?v=${videoId}` : '');
     const link = decodeHtmlEntities(rawLink).trim();
     if (!rawTitle || !isSafeHttpUrl(link)) continue;
 
-    const title = cleanText(rawTitle, 200);
+    const title = cleanText(rawTitle, 220);
     if (!title) continue;
 
     const rawDate =
@@ -91,9 +134,13 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
       extractTag(block, 'dc:date');
 
     const rawSummary =
+      extractTag(block, 'media:description') ||
       extractTag(block, 'description') ||
       extractTag(block, 'summary') ||
+      extractTag(block, 'content:encoded') ||
       extractTag(block, 'content');
+
+    const thumbnailUrl = extractThumbnail(block, videoId, title);
 
     items.push({
       id: `${source.id}:${link}`,
@@ -104,7 +151,12 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
       sourceName: source.name,
       tier: source.tier,
       region: source.region,
-      summary: cleanText(rawSummary, 240),
+      summary: cleanText(rawSummary, 340),
+      format: source.format,
+      editorialLens: source.editorialLens,
+      fundingModel: source.fundingModel,
+      ...(videoId ? { videoId } : {}),
+      ...(thumbnailUrl ? { thumbnailUrl } : {}),
     });
   }
 
@@ -112,14 +164,14 @@ export function parseFeedXml(xml: string, source: NewsSource, limit = 6): NewsIt
 }
 
 export async function fetchIndependentNews(
-  sources: NewsSource[] = NEWS_SOURCES,
-  limitPerSource = 6,
+  sources: NewsSource[] = getIndependentSources({ includePublicBroadcasters: true }),
+  limitPerSource = 5,
 ): Promise<NewsFeedResult> {
   const results = await Promise.allSettled(
     sources.map(async (source) => {
       const res = await fetch(source.feedUrl, {
-        signal: AbortSignal.timeout(6000),
-        next: { revalidate: 600 },
+        signal: AbortSignal.timeout(5500),
+        cache: 'no-store',
         headers: { 'User-Agent': 'UnitingThePeople/1.0 (+https://unitingthepeople.org)' },
       });
       if (!res.ok) {

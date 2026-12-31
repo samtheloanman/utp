@@ -1,0 +1,50 @@
+import React from 'react';
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { render, cleanup } from '@testing-library/react';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock('next/link', () => ({
+  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+vi.mock('@/lib/supabaseAuth/browser', () => ({
+  createBrowserSupabaseClient: () => null,
+}));
+
+import { BallotCard, Media, type Ballot } from './Shared';
+
+const sampleBallot: Ballot = {
+  id: 'edd5b4b7-4a6b-4f00-9298-8488cf07e587',
+  title: 'Require licensing for frontier AI?',
+  description: 'Safety threshold test',
+  category: 'Wars & Peace',
+  options: [
+    { id: 'opt-1', option_key: 'yes', option_text: 'Yes', vote_count: 4 },
+    { id: 'opt-2', option_key: 'no', option_text: 'No', vote_count: 2 },
+  ],
+  cohort_totals: { global: 6 },
+  created_at: '2026-12-20T00:00:00.000Z',
+  closes_at: null,
+};
+
+describe('Media & BallotCard Unsplash ORB guard', () => {
+  afterEach(cleanup);
+
+  it('does not request nonexistent images.unsplash.com/ballot-* URLs on BallotCard', () => {
+    const { container } = render(
+      <BallotCard ballot={sampleBallot} userVote={null} onVote={vi.fn()} />,
+    );
+    const img = container.querySelector('img.media-img');
+    expect(img).toBeNull();
+  });
+
+  it('still renders valid Unsplash photo-* IDs in Media', () => {
+    const { container } = render(
+      <Media id="photo-1529107386315-e1a2ed48a620" cat="Governance" />,
+    );
+    const img = container.querySelector('img.media-img') as HTMLImageElement | null;
+    expect(img).not.toBeNull();
+    expect(img?.src).toContain('images.unsplash.com/photo-1529107386315-e1a2ed48a620');
+  });
+});
