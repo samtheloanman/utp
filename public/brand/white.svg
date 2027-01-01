@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" role="img" aria-label="Uniting the People"><defs><linearGradient id="o" x2="1" y2=".6"><stop stop-color="#00b7b3"/><stop offset="1" stop-color="#005da5"/></linearGradient></defs>
+<g fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+<path d="M92 28C-15 49 -13 177 91 170M148 172C255 151 253 23 149 30"/>
+<path d="M55 83v29a20 20 0 0 0 40 0V77M81 77h85a17 17 0 0 1 0 34h-17m0-34v57m-27-57v57"/></g>
+<circle cx="120" cy="25" r="16" fill="#fff"/><circle cx="120" cy="175" r="16" fill="#fff"/></svg>

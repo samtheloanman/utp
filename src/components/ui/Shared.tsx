@@ -590,7 +590,7 @@ export function TopBar({ query, onQuery, onHome }: { query?: string, onQuery?: (
       <header className="topbar">
         <div className="topbar-inner">
           <button type="button" className="brand" onClick={handleHome} aria-label="Uniting the People home">
-            <BrandMark size={34} />
+            <BrandMark size={44} />
             <div className="brand-name">
               <b>Uniting the People</b>
               <span>Make your voice heard</span>
