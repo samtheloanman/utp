@@ -317,15 +317,12 @@ export function Icon({ name, size = 18, stroke = 1.8, fill = false, style, class
 }
 
 export function BrandMark({ size = 34, reversed = false }: { size?: number; reversed?: boolean }) {
-  const ring = reversed ? '#ffffff' : 'var(--ring, #0E7C96)';
-  const sA = reversed ? '#BFEAF3' : 'var(--sphA, #17A6C8)';
-  const sB = reversed ? '#6FD9EC' : 'var(--sphB, #6FD9EC)';
   return (
-    <svg width={size} height={size} viewBox="0 0 240 240" style={{ display: 'block' }} aria-hidden="true">
-      <circle cx="94" cy="148" r="30" fill={sB} />
-      <circle cx="120" cy="120" r="80" fill="none" stroke={ring} strokeWidth="26" />
-      <circle cx="146" cy="92" r="30" fill={sA} />
-    </svg>
+    <span aria-hidden="true" style={{
+      display: 'inline-block', width: size, height: size, flexShrink: 0,
+      background: 'center / contain no-repeat url(/brand/orbit.png)',
+      filter: reversed ? 'drop-shadow(0 0 1px white)' : undefined,
+    }} />
   );
 }
 
